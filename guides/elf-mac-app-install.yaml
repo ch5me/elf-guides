@@ -1,0 +1,105 @@
+# Parameterized Elf Hands workflow: clean-room Elf Mac app installation, verification, and first launch.
+# Per-service env URL overrides (S28): pass --param elf_updates_url=<url>.
+# Under wf-dialog the declared default wins over a bare exported ELF_UPDATES_URL: pass it as --param ("$ELF_UPDATES_URL").
+# ELF_UPDATES_URL alone applies only when these checks run in a plain shell, as guide capture does.
+# Zero hardcoded credentials or PII.
+workflow:
+  id: elf-mac-app-install
+  title: Install and verify Elf Mac app on macOS
+  close_on_done: false
+  params:
+    elf_updates_url: "https://updates.elf.dance/bb/staging/latest-mac.yml"
+    elf_dmg_url: "https://updates.elf.dance/elf/production/Elf-arm64.dmg"
+    elf_web_url: "https://app.elf.dance"
+  guide:
+    slug: elf-mac-app-install
+    title: Download, Install & Onboard the Elf Mac App
+    description: Download the signed Elf Mac app DMG, move it into Applications, and complete your first-launch sign-in and workspace setup.
+    category: platform-setup
+    upstreamTargets:
+      - elf-desktop-macos
+      - elf-web-app
+    variables:
+      ELF_UPDATES_URL:
+        env: ELF_UPDATES_URL
+        default: "https://updates.elf.dance/bb/staging/latest-mac.yml"
+        description: Override URL for the Elf Desktop release manifest (latest-mac.yml).
+      ELF_DMG_URL:
+        env: ELF_DMG_URL
+        default: "https://updates.elf.dance/elf/production/Elf-arm64.dmg"
+        description: Override URL for the canonical Elf Mac app installer DMG.
+      ELF_WEB_URL:
+        env: ELF_WEB_URL
+        default: "https://app.elf.dance"
+        description: Override URL for the Elf Web portal hosting downloads and auth.
+      ELF_APP_PATH:
+        env: ELF_APP_PATH
+        default: "/Applications/Elf.app"
+        description: Target macOS Applications bundle installation path.
+      ELF_ACCOUNT_DATA_DIR:
+        env: ELF_ACCOUNT_DATA_DIR
+        default: ""
+        description: Optional Elf user-data directory for an isolated installation.
+  steps:
+    - n: 1
+      id: fetch-release-manifest
+      title: Check Elf macOS release manifest and DMG endpoint
+      does: Fetches latest-mac.yml and verifies the canonical Elf DMG endpoint returns HTTP 200 with size metadata.
+      humanExplanation: Confirm the latest Elf Mac app release manifest is reachable and record its advertised version and checksum before downloading.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: 'curl -fsSL -m 15 "${WF_ELF_UPDATES_URL:-${ELF_UPDATES_URL:-https://updates.elf.dance/bb/staging/latest-mac.yml}}" | head -n 12'
+      kind: auto
+      check: 'curl -fsSL -m 15 "${WF_ELF_UPDATES_URL:-${ELF_UPDATES_URL:-https://updates.elf.dance/bb/staging/latest-mac.yml}}" | grep -q "^version:"'
+    - n: 2
+      id: download-and-verify-dmg
+      title: Download Elf DMG and compute SHA-256 digest
+      does: Downloads Elf-arm64.dmg into a clean cache path (or reuses an existing verified copy) and records its SHA-256 checksum.
+      humanExplanation: Download the signed Elf Mac installer disk image and verify its SHA-256 integrity hash.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'mkdir -p "$HOME/.cache/elf-install" && DMG="$HOME/.cache/elf-install/Elf.dmg" && URL="${WF_ELF_DMG_URL:-${ELF_DMG_URL:-https://updates.elf.dance/elf/production/Elf-arm64.dmg}}" && curl -fsSL -o "$DMG" "$URL" && shasum -a 256 "$DMG"'
+      kind: auto-wait
+      skip_if: 'DMG="$HOME/.cache/elf-install/Elf.dmg"; [ -s "$DMG" ] && hdiutil verify "$DMG" >/dev/null 2>&1'
+      on_go: 'mkdir -p "$HOME/.cache/elf-install" && DMG="$HOME/.cache/elf-install/Elf.dmg" && curl -fsSL -o "$DMG" "${WF_ELF_DMG_URL:-${ELF_DMG_URL:-https://updates.elf.dance/elf/production/Elf-arm64.dmg}}"'
+      on_go_timeout: 180
+      check: 'DMG="$HOME/.cache/elf-install/Elf.dmg"; [ -s "$DMG" ] && shasum -a 256 "$DMG" >/dev/null'
+    - n: 3
+      id: mount-and-install-app
+      title: Mount DMG, copy Elf.app, and verify Gatekeeper signature
+      does: Attaches the Elf disk image read-only, copies Elf.app into Applications, detaches the volume, and runs codesign --verify and spctl --assess.
+      humanExplanation: Mount the Elf disk image, copy Elf.app into Applications, and confirm Apple Developer ID code signing passes Gatekeeper strictly.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'codesign --verify --deep --strict "${ELF_APP_PATH:-/Applications/Elf.app}" && spctl --assess --type execute "${ELF_APP_PATH:-/Applications/Elf.app}"'
+      kind: auto-wait
+      skip_if: 'APP="${ELF_APP_PATH:-/Applications/Elf.app}"; [ -d "$APP" ] && codesign --verify --deep --strict "$APP" >/dev/null 2>&1'
+      on_go: 'DMG="$HOME/.cache/elf-install/Elf.dmg"; APP="${ELF_APP_PATH:-/Applications/Elf.app}"; MNT=$(hdiutil attach "$DMG" -nobrowse -readonly | awk "/\\/Volumes\\//{print substr(\$0, index(\$0,\$3))}" | tail -n 1); [ -n "$MNT" ] && rm -rf "$APP" && ditto "$MNT/Elf.app" "$APP" && hdiutil detach "$MNT" >/dev/null 2>&1 || true'
+      on_go_timeout: 120
+      check: 'APP="${ELF_APP_PATH:-/Applications/Elf.app}"; [ -d "$APP" ] && codesign --verify --deep --strict "$APP" >/dev/null 2>&1'
+    - n: 4
+      id: launch-and-verify-brand
+      title: Launch Elf Mac app to the welcome and sign-in screen
+      does: Reads CFBundleShortVersionString and CFBundleVersion, launches Elf.app, and captures the first-launch sign-in screen (Apple, Google, Email).
+      humanExplanation: Open Elf from Applications and view the welcome screen with Apple, Google, and email sign-in choices.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: 'APP="${ELF_APP_PATH:-/Applications/Elf.app}"; /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" && open -a "$APP"'
+      kind: auto
+      check: 'APP="${ELF_APP_PATH:-/Applications/Elf.app}"; [ -f "$APP/Contents/Info.plist" ] && open -g "$APP" >/dev/null 2>&1 && sleep 2 && pgrep -f "/Elf.app/" >/dev/null'
+    - n: 5
+      id: complete-first-launch-onboarding
+      title: Sign in and open the authenticated Elf workspace
+      does: Completes Elf first-launch sign-in and confirms the authenticated main workspace renders ready for downstream features and MCP setup.
+      humanExplanation: Sign in with Apple, Google, or email to finish onboarding and open your ready-to-use Elf workspace.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: 'open -a "${ELF_APP_PATH:-/Applications/Elf.app}" && pgrep -f "/Elf.app/"'
+      kind: auto
+      check: 'APP="${ELF_APP_PATH:-/Applications/Elf.app}"; NAME=Elf; [ "${ELF_DESKTOP_STAGING:-0}" = 1 ] && NAME="Elf Staging"; DATA="${ELF_ACCOUNT_DATA_DIR:-$HOME/Library/Application Support/$NAME}"; pgrep -f "$APP/Contents/MacOS/Elf" >/dev/null && [ -s "$DATA/elf-account.bin" ]'

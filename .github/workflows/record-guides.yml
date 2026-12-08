@@ -1,0 +1,73 @@
+name: Record guides
+
+on:
+  workflow_dispatch:
+    inputs:
+      guide:
+        description: Guide slug (file name under guides/ without .yaml)
+        default: elf-mac-app-install
+  push:
+    branches: [main]
+    paths: [guides/**, runners/**, .github/workflows/record-guides.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: record-${{ github.ref }}-${{ inputs.guide || 'all' }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      GUIDE: ${{ inputs.guide || 'elf-mac-app-install' }}
+      GUIDE_OUT_DIR: ${{ github.workspace }}/out
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Runner facts
+        run: |
+          sw_vers; uname -m; sysctl -n hw.model
+          system_profiler SPDisplaysDataType | grep -E "Resolution|Display Type" || true
+          who; id -un
+
+      - name: Install ffmpeg
+        run: brew install ffmpeg
+
+      - name: Start screen recording
+        run: |
+          mkdir -p "$GUIDE_OUT_DIR"
+          ffmpeg -hide_banner -f avfoundation -list_devices true -i "" 2>&1 | tee "$GUIDE_OUT_DIR/avfoundation-devices.txt" || true
+          SCREEN=$(grep -m1 -oE '\[[0-9]+\] Capture screen 0' "$GUIDE_OUT_DIR/avfoundation-devices.txt" | grep -oE '^\[[0-9]+' | tr -d '[')
+          echo "screen device index: ${SCREEN:-none}"
+          nohup ffmpeg -hide_banner -loglevel warning -f avfoundation -capture_cursor 1 -framerate 30 \
+            -i "${SCREEN:-1}:none" -t 1500 -c:v libx264 -preset veryfast -pix_fmt yuv420p \
+            -movflags +faststart "$GUIDE_OUT_DIR/demo.mp4" > "$GUIDE_OUT_DIR/ffmpeg.log" 2>&1 &
+          echo $! > "$GUIDE_OUT_DIR/ffmpeg.pid"
+          sleep 3
+
+      - name: Run guide
+        run: bash "runners/$GUIDE.sh"
+
+      - name: Stop recording and build contact sheet
+        if: always()
+        run: |
+          PID=$(cat "$GUIDE_OUT_DIR/ffmpeg.pid" 2>/dev/null || true)
+          if [ -n "$PID" ]; then kill -INT "$PID" 2>/dev/null || true; for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done; fi
+          cat "$GUIDE_OUT_DIR/ffmpeg.log" || true
+          if [ -s "$GUIDE_OUT_DIR/demo.mp4" ]; then
+            ffprobe -v error -show_entries format=duration -of csv=p=0 "$GUIDE_OUT_DIR/demo.mp4"
+            ffmpeg -hide_banner -loglevel error -i "$GUIDE_OUT_DIR/demo.mp4" \
+              -vf "fps=1/5,scale=640:-1,tile=3x2" -frames:v 1 "$GUIDE_OUT_DIR/contact-sheet-001.png" || true
+          fi
+          cat "$GUIDE_OUT_DIR/step-results.json" || true
+
+      - name: Upload recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.GUIDE }}-${{ github.run_id }}
+          path: out/
+          retention-days: 30
