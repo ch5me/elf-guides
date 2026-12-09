@@ -162,7 +162,8 @@ jobs:
           if [ -n "$PID" ]; then kill -INT "$PID" 2>/dev/null || true; for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done; fi
           cat "$GUIDE_OUT_DIR/ffmpeg.log" || true
           if [ -s "$GUIDE_OUT_DIR/demo.mp4" ]; then
-            ffprobe -v error -show_entries format=duration -of csv=p=0 "$GUIDE_OUT_DIR/demo.mp4"
+            # The pinned static ffmpeg ships without ffprobe; read the duration from ffmpeg itself.
+            ffmpeg -hide_banner -i "$GUIDE_OUT_DIR/demo.mp4" 2>&1 | grep -m1 Duration || true
             ffmpeg -hide_banner -loglevel error -i "$GUIDE_OUT_DIR/demo.mp4" \
               -vf "fps=1/5,scale=640:-1,tile=3x2" -frames:v 1 "$GUIDE_OUT_DIR/contact-sheet-001.png" || true
           fi
