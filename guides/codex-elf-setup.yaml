@@ -1,0 +1,94 @@
+# Parameterized Elf Hands workflow: install Codex CLI and connect it to the Elf MCP server.
+# Per-service env URL overrides (S28): pass --param elf_mcp_url=<url>.
+# Under wf-dialog the declared default wins over a bare exported ELF_MCP_URL: pass it as --param ("$ELF_MCP_URL").
+# ELF_MCP_URL alone applies only when these checks run in a plain shell, as guide capture does.
+# Zero hardcoded secrets. Only the bearer token env var NAME is written to config.
+# The Codex Mac app branch is not part of this guide: it is a GUI app that cannot be installed or driven headless on CI.
+# Steps that need a real token are skipped when ELF_MCP_TOKEN is unset; the guide still proves install and config.
+workflow:
+  id: codex-elf-setup
+  title: Install Codex CLI and connect it to Elf
+  close_on_done: false
+  params:
+    elf_mcp_url: "https://api.elf.dance/mcp/elf"
+    token_env: "ELF_MCP_TOKEN"
+    server_name: "elf"
+  guide:
+    slug: codex-elf-setup
+    title: Install Codex CLI and Connect It to Elf
+    description: Install the Codex CLI from npm, register the Elf MCP server in its config with env-var token auth, and confirm Codex lists it.
+    category: ecosystem-compatibility
+    upstreamTargets:
+      - codex-cli
+      - elf-remote-mcp
+    variables:
+      ELF_MCP_URL:
+        env: ELF_MCP_URL
+        default: "https://api.elf.dance/mcp/elf"
+        description: Target Elf remote MCP endpoint URL provided via per-service env override or --param elf_mcp_url.
+      ELF_MCP_TOKEN_ENV:
+        env: ELF_MCP_TOKEN_ENV
+        default: ELF_MCP_TOKEN
+        description: Environment variable name holding the Elf bearer token (filled by Elf Vault or your credential provider).
+  steps:
+    - n: 1
+      id: install-codex-cli
+      title: Install Codex CLI from npm and print its version
+      does: Installs @openai/codex globally with npm (skipped if codex is already on PATH) and prints codex --version.
+      humanExplanation: Install the Codex CLI with npm install -g @openai/codex, then confirm it runs by printing its version.
+      captureScreenshot: true
+      redactSelectors: []
+      agentAction: 'codex --version'
+      kind: auto-wait
+      skip_if: 'command -v codex >/dev/null 2>&1'
+      on_go: 'npm install -g @openai/codex'
+      on_go_timeout: 300
+      check: 'command -v codex >/dev/null && codex --version'
+    - n: 2
+      id: check-elf-endpoint
+      title: Confirm the Elf MCP endpoint is reachable
+      does: Requests the Elf MCP URL without credentials and expects an HTTP response (200 or an auth challenge), not a connection or server error.
+      humanExplanation: Make sure the Elf MCP endpoint answers before wiring it into Codex.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 15 -w "%{http_code}\n" "$U"'
+      kind: auto
+      check: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" "$U" || echo 000)"; case "$code" in 000|5*) exit 1 ;; esac'
+    - n: 3
+      id: configure-codex-mcp
+      title: Register Elf MCP server in Codex config
+      does: Runs codex mcp add with the Elf MCP URL and --bearer-token-env-var, which writes only the variable NAME into ~/.codex/config.toml. Skipped if the entry already matches.
+      humanExplanation: Adds the [mcp_servers.elf] entry to ~/.codex/config.toml. Only the name of the token environment variable is stored, never the token itself.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".token-value"
+      agentAction: 'N="${WF_SERVER_NAME:-elf}"; cat "${CODEX_HOME:-$HOME/.codex}/config.toml"'
+      kind: auto-wait
+      skip_if: 'CFG="${CODEX_HOME:-$HOME/.codex}/config.toml"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; [ -f "$CFG" ] && grep -q "^\[mcp_servers.$N\]" "$CFG" && grep -qF "\"$U\"" "$CFG"'
+      on_go: 'CFG="${CODEX_HOME:-$HOME/.codex}/config.toml"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; [ -f "$CFG" ] && cp -p "$CFG" "$CFG.bak-elf-mcp-$(date +%Y%m%d%H%M%S)"; codex mcp remove "$N" >/dev/null 2>&1 || true; codex mcp add "$N" --url "$U" --bearer-token-env-var "$TOK"'
+      on_go_timeout: 60
+      check: 'CFG="${CODEX_HOME:-$HOME/.codex}/config.toml"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; grep -q "^\[mcp_servers.$N\]" "$CFG" && grep -qF "\"$U\"" "$CFG" && grep -qF "\"$TOK\"" "$CFG"'
+    - n: 4
+      id: verify-codex-lists-elf
+      title: Confirm Codex lists the Elf MCP server
+      does: Runs codex mcp list and checks the Elf server and its endpoint appear.
+      humanExplanation: Run codex mcp list and see the elf server registered with your Elf MCP URL.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'codex mcp list'
+      kind: auto
+      check: 'N="${WF_SERVER_NAME:-elf}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; OUT="$(codex mcp list)"; printf "%s\n" "$OUT" | grep -q "^$N\b" && printf "%s\n" "$OUT" | grep -qF "$U"'
+    - n: 5
+      id: verify-token-auth
+      title: Confirm the bearer token is accepted by Elf
+      does: Sends the token from the configured environment variable to the Elf MCP endpoint and expects it is not rejected. Skipped when the token variable is not set.
+      humanExplanation: With your Elf token exported in the environment variable, confirm the Elf MCP server accepts it.
+      captureScreenshot: false
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 15 -w "%{http_code}\n" -H "Authorization: Bearer $(printenv "$TOK")" "$U"'
+      kind: auto
+      skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
+      check: 'TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" -H "Authorization: Bearer $(printenv "$TOK")" "$U" || echo 000)"; case "$code" in 000|401|403|5*) exit 1 ;; esac'
