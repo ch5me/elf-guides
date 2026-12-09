@@ -1,0 +1,93 @@
+# Install the xAI Grok Bot Mac app (Homebrew cask grok-bot, homepage https://x.ai/bot) and show its first-run sign-in screen.
+# NOTE: cask grok-build-app is Cursor's Grok Build, NOT xAI's app; cask grok-build is xAI's terminal CLI. The Mac app is grok-bot.
+# Grok Bot registers MCP servers/connectors only inside the signed-in app (no documented local config file),
+# so the MCP step is skipped unless GROK_BOT_TEST_SESSION is present. Zero hardcoded credentials or PII.
+workflow:
+  id: grok-mac-elf-setup
+  target_bundle: com.anysphere.sand
+  title: Install Grok Bot for Mac and connect it to Elf
+  close_on_done: false
+  params:
+    elf_mcp_url: "https://api.elf.dance/mcp/elf"
+    token_env: "ELF_MCP_TOKEN"
+  guide:
+    slug: grok-mac-elf-setup
+    title: Install Grok for Mac and Connect It to Elf
+    description: Install the xAI Grok Bot Mac app with Homebrew, verify its signature, open it to the sign-in screen, then add the Elf remote MCP server from inside the signed-in app.
+    category: ecosystem-compatibility
+    upstreamTargets:
+      - grok-bot-macos
+      - elf-remote-mcp
+    variables:
+      ELF_MCP_URL:
+        env: ELF_MCP_URL
+        default: "https://api.elf.dance/mcp/elf"
+        description: Elf remote MCP endpoint URL.
+      ELF_MCP_TOKEN_ENV:
+        env: ELF_MCP_TOKEN_ENV
+        default: ELF_MCP_TOKEN
+        description: Environment variable name holding the Elf bearer token (never the value).
+      GROK_BOT_TEST_SESSION:
+        env: GROK_BOT_TEST_SESSION
+        default: ""
+        description: Marker that a signed-in Grok Bot session is available. Absent in CI, so the in-app MCP step is skipped.
+  steps:
+    - n: 1
+      id: install-grok-bot
+      title: Install Grok Bot with Homebrew
+      does: Installs the grok-bot cask (xAI's Grok Bot, https://x.ai/bot) into /Applications, skipping if already present.
+      humanExplanation: Install the Grok Mac app from xAI with brew install --cask grok-bot.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: 'brew install --cask grok-bot'
+      kind: auto-wait
+      skip_if: '[ -d "/Applications/Grok Bot.app" ]'
+      on_go: 'brew install --cask grok-bot'
+      on_go_timeout: 400
+      check: '[ -d "/Applications/Grok Bot.app" ]'
+    - n: 2
+      id: verify-signature
+      title: Verify the Grok Bot code signature and bundle id
+      does: Runs codesign --verify --deep --strict and spctl --assess on Grok Bot.app and confirms its bundle id.
+      humanExplanation: Confirm the app is signed by its vendor and accepted by Gatekeeper before opening it.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: 'APP="/Applications/Grok Bot.app"; codesign --verify --deep --strict "$APP" && spctl --assess --type execute "$APP"; /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist"'
+      kind: auto
+      check: 'APP="/Applications/Grok Bot.app"; codesign --verify --deep --strict "$APP" >/dev/null 2>&1 && [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")" = "com.anysphere.sand" ]'
+    - n: 3
+      id: launch-first-run
+      title: Launch Grok Bot to its first-run sign-in screen
+      does: Opens Grok Bot, waits for its window, and captures the first-run screen. The guide stops at the xAI sign-in screen and does not sign in.
+      humanExplanation: Open Grok Bot. It shows its sign-in screen; sign in with your own xAI account to continue.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: 'open -a "/Applications/Grok Bot.app" && sleep 12'
+      kind: auto
+      check: 'pgrep -f "/Grok Bot.app/Contents/MacOS/" >/dev/null'
+    - n: 4
+      id: elf-endpoint-reachable
+      title: Confirm the Elf MCP endpoint is reachable
+      does: Requests the Elf MCP URL without credentials and accepts any non-5xx response (the endpoint answers 401 with OAuth discovery metadata).
+      humanExplanation: Check that the Elf remote MCP endpoint you will add to Grok Bot is up.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 10 -w "%{http_code}\n" "$U"'
+      kind: auto
+      check: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 10 -w "%{http_code}" "$U" || echo 000)"; case "$code" in 000|5*) exit 1 ;; *) exit 0 ;; esac'
+    - n: 5
+      id: add-elf-connector-in-app
+      title: Add Elf as a custom MCP connector inside signed-in Grok Bot
+      does: Skipped unless GROK_BOT_TEST_SESSION is set. In a signed-in app, open Plugins/Connectors, add a custom MCP server with the Elf URL, and approve Elf OAuth. Grok Bot has no local MCP config file, so this cannot be done without an xAI sign-in.
+      humanExplanation: In Grok Bot, open the connectors or plugins page, add a custom MCP server named elf with URL https://api.elf.dance/mcp/elf, and approve the Elf sign-in when prompted.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+        - ".token-value"
+      agentAction: 'open -a "/Applications/Grok Bot.app"'
+      kind: hitl
+      skip_if: '[ -z "${GROK_BOT_TEST_SESSION:-}" ]'
+      check: 'pgrep -f "/Grok Bot.app/Contents/MacOS/" >/dev/null'
