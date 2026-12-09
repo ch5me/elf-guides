@@ -56,13 +56,13 @@ if [ -d /Applications/Ghostty.app ] || brew install --cask ghostty >/dev/null 2>
   mkdir -p "$HOME/.config/ghostty"
   cat > "$HOME/.config/ghostty/config" <<'CFG'
 # Written by elf-guides scripts/mac-setup.sh
-font-size = 14
+font-size = 15
 window-padding-x = 14
 window-padding-y = 12
-window-width = 104
-window-height = 30
-window-position-x = 24
-window-position-y = 48
+window-width = 96
+window-height = 50
+window-position-x = 16
+window-position-y = 40
 window-save-state = never
 confirm-close-surface = false
 quit-after-last-window-closed = true
