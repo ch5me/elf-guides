@@ -8,7 +8,7 @@ on:
         default: elf-mac-app-install
   push:
     branches: [main]
-    paths: [guides/**, runners/**, .github/workflows/record-guides.yml]
+    paths: [guides/**, runners/**, scripts/**, .github/workflows/record-guides.yml]
 
 permissions:
   contents: read
