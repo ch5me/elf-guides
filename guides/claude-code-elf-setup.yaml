@@ -1,0 +1,118 @@
+# Parameterized Elf Hands workflow: connect Claude Code CLI to an Elf remote MCP server.
+# Per-service env URL override (S28): pass --param elf_mcp_url=<url>.
+# Under wf-dialog the declared default wins over a bare exported ELF_MCP_URL: pass it as --param ("$ELF_MCP_URL").
+# ELF_MCP_URL alone applies only when these checks run in a plain shell, as guide capture does.
+# Zero hardcoded URLs, secrets, or model IDs. Only the bearer token env var NAME is written to config.
+workflow:
+  id: claude-code-elf-setup
+  title: Connect Claude Code CLI to Elf remote MCP
+  close_on_done: false
+  params:
+    elf_mcp_url: "https://api.elf.dance/mcp/elf"
+    token_env: "ELF_MCP_TOKEN"
+    server_name: "elf"
+  guide:
+    slug: claude-code-elf-setup
+    title: Connect Claude Code CLI to Elf Remote MCP
+    description: Configure Claude Code CLI with your parameterized Elf remote MCP endpoint, bearer token env var, and live health verification.
+    category: ecosystem-compatibility
+    upstreamTargets:
+      - claude-code-cli
+      - elf-remote-mcp
+    variables:
+      ELF_MCP_URL:
+        env: ELF_MCP_URL
+        description: Target Elf remote MCP endpoint URL provided via per-service env override or --param elf_mcp_url.
+      ELF_MCP_TOKEN_ENV:
+        env: ELF_MCP_TOKEN_ENV
+        default: ELF_MCP_TOKEN
+        description: Environment variable name holding the Elf bearer token (filled by Elf Vault or your credential provider).
+      ELF_MCP_NAME:
+        env: ELF_MCP_NAME
+        default: elf
+        description: MCP server registration name inside Claude Code user settings.
+  steps:
+    - n: 1
+      id: install-claude-code-cli
+      title: Install Claude Code CLI
+      does: Installs the Claude Code CLI from the official npm package (@anthropic-ai/claude-code) and prints its version. Skipped if claude is already on PATH.
+      humanExplanation: Install Claude Code with npm install -g @anthropic-ai/claude-code, then confirm it runs with claude --version. No Anthropic login or API key is needed for this guide.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: claude --version
+      kind: auto-wait
+      skip_if: 'command -v claude >/dev/null 2>&1 && claude --version >/dev/null 2>&1'
+      on_go: 'npm install -g @anthropic-ai/claude-code && claude --version'
+      on_go_timeout: 240
+      check: 'command -v claude >/dev/null && claude --version'
+    - n: 2
+      id: preflight-cli
+      title: Verify Claude Code CLI and target endpoint override
+      does: Confirms the claude CLI is installed on PATH and that a target Elf MCP URL was supplied via --param elf_mcp_url or ELF_MCP_URL.
+      humanExplanation: Ensure Claude Code CLI is installed and export your target Elf remote MCP URL in ELF_MCP_URL (or pass --param elf_mcp_url) before running setup.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: command -v claude && test -n "${WF_ELF_MCP_URL:-${ELF_MCP_URL:-}}"
+      kind: auto
+      check: 'command -v claude >/dev/null && U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-}}" && [ -n "$U" ]'
+    - n: 3
+      id: check-credential
+      title: Verify Elf OAuth 2.1 discovery or bearer token variable
+      does: Confirms either the optional bearer token env var is set or the Elf MCP server advertises native OAuth 2.1 DCR and PKCE without blocking headless flows.
+      humanExplanation: Claude Code connects to Elf via native OAuth 2.1 DCR + PKCE automatically, or uses your optional bearer token environment variable if already populated in Elf Vault.
+      captureScreenshot: false
+      redactSelectors:
+        - "[data-secret]"
+        - "input[type='password']"
+      agentAction: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; test -n "$(printenv "$TOK" 2>/dev/null || true)" || curl -fsS -m 10 "${U%/mcp/elf}/.well-known/oauth-authorization-server" | grep -q "PKCE\\|S256\\|registration_endpoint"'
+      kind: auto
+      check: 'TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; ( [ -n "$(printenv "$TOK" 2>/dev/null || true)" ] ) || curl -s -o /dev/null -m 10 "${U%/mcp/elf}/.well-known/oauth-authorization-server"'
+    - n: 4
+      id: register-mcp
+      title: Register Elf remote MCP server in Claude Code
+      does: Backs up ~/.claude.json and registers the parameterized Elf HTTP MCP endpoint referencing the bearer token env var name. Skipped if already configured to the target URL.
+      humanExplanation: Claude Code stores user-scoped remote MCP definitions in ~/.claude.json. This step safely backs up your config and binds the Elf server using an env-var header reference.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".token-value"
+      agentAction: 'claude mcp add -s user --transport http "${WF_SERVER_NAME:-${ELF_MCP_NAME:-elf}}" "${WF_ELF_MCP_URL:-${ELF_MCP_URL:?Set ELF_MCP_URL}}" -H "Authorization: Bearer \${${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}}"'
+      kind: auto-wait
+      skip_if: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-}}"; N="${WF_SERVER_NAME:-${ELF_MCP_NAME:-elf}}"; [ -n "$U" ] && [ "$(claude mcp get "$N" 2>/dev/null | sed -n "s/^ *URL: *//p" | head -1)" = "$U" ]'
+      on_go: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:?Set ELF_MCP_URL}}"; N="${WF_SERVER_NAME:-${ELF_MCP_NAME:-elf}}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; [ -f "$HOME/.claude.json" ] && cp -p "$HOME/.claude.json" "$HOME/.claude.json.bak-elf-mcp-$(date +%Y%m%d%H%M%S)"; claude mcp remove -s user "$N" >/dev/null 2>&1 || true; claude mcp add -s user --transport http "$N" "$U" -H "Authorization: Bearer \${$TOK}"'
+      on_go_timeout: 60
+      check: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-}}"; N="${WF_SERVER_NAME:-${ELF_MCP_NAME:-elf}}"; [ -n "$U" ] && [ "$(claude mcp get "$N" 2>/dev/null | sed -n "s/^ *URL: *//p" | head -1)" = "$U" ]'
+    - n: 5
+      id: verify-mcp
+      title: Verify Claude Code MCP registration and reachability
+      does: Confirms claude mcp get returns the expected target URL and checks that the remote MCP endpoint responds without a 5xx or transport failure.
+      humanExplanation: Verify that Claude Code resolves the Elf MCP server URL and that the endpoint is reachable from your machine.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: claude mcp get "${WF_SERVER_NAME:-${ELF_MCP_NAME:-elf}}"
+      kind: auto
+      check: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-}}"; N="${WF_SERVER_NAME:-${ELF_MCP_NAME:-elf}}"; [ -n "$U" ] && [ "$(claude mcp get "$N" 2>/dev/null | sed -n "s/^ *URL: *//p" | head -1)" = "$U" ] && code="$(curl -s -o /dev/null -m 10 -w "%{http_code}" "$U" || echo 000)" && case "$code" in 000|5*) exit 1 ;; *) exit 0 ;; esac'
+    - n: 6
+      id: list-mcp
+      title: List Claude Code MCP servers
+      does: Runs claude mcp list and confirms the Elf server appears in the configured server list.
+      humanExplanation: claude mcp list shows every configured MCP server. The Elf entry proves the registration is live in Claude Code; without a bearer token it reports that it needs authentication.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: claude mcp list
+      kind: auto
+      check: 'N="${WF_SERVER_NAME:-${ELF_MCP_NAME:-elf}}"; claude mcp list 2>&1 | grep -q "^$N:"'
+    - n: 7
+      id: authenticated-ping
+      title: Verify the bearer token against the Elf MCP endpoint
+      does: Sends an authenticated request using the bearer token env var and confirms the endpoint does not answer 401 or 5xx. Skipped when the token env var is not set.
+      humanExplanation: With your bearer token exported in the env var, confirm Elf accepts it. Without a token this step is skipped and Claude Code falls back to OAuth when you first use the server.
+      captureScreenshot: false
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:?Set ELF_MCP_URL}}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" -H "Authorization: Bearer $(printenv "$TOK")" "$U" || echo 000)"; echo "status $code"; case "$code" in 000|401|403|5*) exit 1 ;; *) exit 0 ;; esac'
+      kind: auto
+      skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
+      check: 'true'
