@@ -92,9 +92,9 @@ jobs:
           ffmpeg -hide_banner -f avfoundation -list_devices true -i "" 2>&1 | tee "$GUIDE_OUT_DIR/avfoundation-devices.txt" || true
           SCREEN=$(grep -m1 -oE '\[[0-9]+\] Capture screen 0' "$GUIDE_OUT_DIR/avfoundation-devices.txt" | grep -oE '^\[[0-9]+' | tr -d '[')
           echo "screen device index: ${SCREEN:-none}"
-          nohup ffmpeg -hide_banner -loglevel warning -f avfoundation -capture_cursor 1 -framerate 30 \
-            -i "${SCREEN:-1}:none" -t 1500 -c:v libx264 -preset veryfast -pix_fmt yuv420p \
-            -g 60 -movflags +frag_keyframe+empty_moov+default_base_moof "$GUIDE_OUT_DIR/demo.mp4" > "$GUIDE_OUT_DIR/ffmpeg.log" 2>&1 &
+          nohup ffmpeg -hide_banner -loglevel warning -f avfoundation -capture_cursor 1 -framerate 15 \
+            -i "${SCREEN:-1}:none" -t 1500 -c:v libx264 -preset ultrafast -crf 20 -pix_fmt yuv420p \
+            -g 30 -movflags +frag_keyframe+empty_moov+default_base_moof "$GUIDE_OUT_DIR/demo.mp4" > "$GUIDE_OUT_DIR/ffmpeg.log" 2>&1 &
           echo $! > "$GUIDE_OUT_DIR/ffmpeg.pid"
           # Marker for editing: lets step times be placed on the video's clock.
           date -u +%Y-%m-%dT%H:%M:%SZ > "$GUIDE_OUT_DIR/recording-started-at"
