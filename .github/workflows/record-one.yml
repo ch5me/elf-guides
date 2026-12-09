@@ -80,12 +80,6 @@ jobs:
           echo $! > "$GUIDE_OUT_DIR/ffmpeg.pid"
           sleep 3
 
-      - name: Start live view
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: bash scripts/live-view.sh start
-
       - name: Run guide
         env:
           ELF_GUIDE_SIGN_IN: ${{ github.workspace }}/scripts/elf-email-sign-in.sh
@@ -129,14 +123,6 @@ jobs:
           cat "$GUIDE_OUT_DIR/step-results.json" || true
           # Replayable trace (ch5.hands-trace.v1): the same step list and frames Elf Studio plays back.
           python3 scripts/hands-trace.py "$GUIDE_OUT_DIR" "guides/${{ inputs.guide }}.yaml" "guide-${{ inputs.guide }}-${{ github.run_id }}" || true
-
-      - name: Stop live view
-        if: always()
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          LIVE_VIEW_JOB_STATUS: ${{ job.status }}
-        run: bash scripts/live-view.sh stop
 
       - name: Upload recording
         if: always()

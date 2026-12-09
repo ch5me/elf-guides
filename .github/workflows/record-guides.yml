@@ -15,7 +15,6 @@ on:
 
 permissions:
   contents: read
-  statuses: write
   id-token: write # GitHub OIDC token for the private app mirror (scripts/fetch-app.sh)
 
 jobs:
