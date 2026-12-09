@@ -86,6 +86,8 @@ workflow:
           fi
         done
         sleep 25
+        osascript -e 'tell application id "com.todesktop.230313mzl4w4u92" to activate' >/dev/null 2>&1 || true
+        sleep 3
         osascript -e 'tell application "System Events" to get name of every process whose background only is false' | tr ',' '\n'
       kind: auto
       check: |
@@ -144,6 +146,8 @@ workflow:
           if find "$LOGS" -name 'mcp-server-user-elf*.log' 2>/dev/null | grep -q .; then break; fi
           if grep -rIl 'user-elf' "$LOGS" 2>/dev/null | grep -q .; then break; fi
         done
+        osascript -e 'tell application id "com.todesktop.230313mzl4w4u92" to activate' >/dev/null 2>&1 || true
+        sleep 3
         echo "--- Cursor MCP log files mentioning elf"
         find "$LOGS" -name '*mcp*' 2>/dev/null | sed "s#$HOME#~#" | head -20
         echo "--- elf lines (no secrets are logged)"

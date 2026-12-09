@@ -70,6 +70,8 @@ workflow:
         xattr -dr com.apple.quarantine /Applications/Antigravity.app || true
         /usr/bin/open -a /Applications/Antigravity.app
         sleep 25
+        osascript -e 'tell application id "com.google.antigravity" to activate' >/dev/null 2>&1 || true
+        sleep 3
         osascript -e 'tell application "System Events" to get name of every process whose background only is false' | tr ',' '\n'
       kind: auto
       check: 'pgrep -f "/Applications/Antigravity.app/Contents/MacOS/" >/dev/null'
@@ -106,10 +108,10 @@ workflow:
         CFG="${ANTIGRAVITY_MCP_JSON:-$HOME/.gemini/config/mcp_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"
         [ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("serverUrl")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
     - n: 5
-      id: relaunch-and-confirm-pickup
-      title: Relaunch Antigravity and look for the Elf server in its logs
-      does: Quits and restarts Antigravity, then waits for its own logs to mention the elf MCP server or the mcp_config.json it read.
-      humanExplanation: Restart Antigravity so it re-reads mcp_config.json, then check Antigravity's logs for the Elf server. This needs no Google sign-in.
+      id: relaunch-antigravity
+      title: Relaunch Antigravity so it re-reads its MCP config
+      does: Quits and restarts Antigravity with the Elf server already in mcp_config.json, brings its window to the front, and screenshots the sign-in screen. It does not sign in to Google.
+      humanExplanation: Restart Antigravity so it re-reads mcp_config.json. Without a Google sign-in it stops at its welcome screen, so the server cannot connect yet.
       captureScreenshot: true
       redactSelectors:
         - "[data-secret]"
@@ -120,19 +122,31 @@ workflow:
         pkill -f "/Applications/Antigravity.app/" >/dev/null 2>&1 || true
         sleep 2
         /usr/bin/open -a /Applications/Antigravity.app
-        L1="$HOME/Library/Logs/Antigravity"; L2="$HOME/.gemini/antigravity/log"; L3="$HOME/Library/Application Support/Antigravity/logs"
-        for i in $(seq 1 24); do
-          sleep 5
-          if grep -rIiq -E 'mcp_config|mcp[-_ ]server|"elf"|server elf|mcp_elf' "$L1" "$L2" "$L3" 2>/dev/null; then break; fi
-        done
-        echo "--- log files"
-        find "$L1" "$L2" "$L3" -type f 2>/dev/null | sed "s#$HOME#~#" | head -30
-        echo "--- mcp lines"
-        grep -rhIi -E 'mcp_config|mcp[-_ ]server|"elf"|server elf|mcp_elf' "$L1" "$L2" "$L3" 2>/dev/null | cut -c1-240 | head -12
+        sleep 20
+        osascript -e 'tell application id "com.google.antigravity" to activate' >/dev/null 2>&1 || true
+        sleep 3
+        python3 -c 'import json,os; d=json.load(open(os.path.expanduser("~/.gemini/config/mcp_config.json"))); print("config still has:", list(d["mcpServers"]))'
+        echo "--- Antigravity auth state (from its own log)"
+        grep -rhIi 'not logged into' "$HOME/Library/Logs/Antigravity" 2>/dev/null | cut -c1-200 | head -3 || true
       kind: auto
-      check: |
-        grep -rIiq -E 'mcp_config|mcp[-_ ]server|"elf"|server elf|mcp_elf' "$HOME/Library/Logs/Antigravity" "$HOME/.gemini/antigravity/log" "$HOME/Library/Application Support/Antigravity/logs" 2>/dev/null
+      check: 'pgrep -f "/Applications/Antigravity.app/Contents/MacOS/" >/dev/null'
     - n: 6
+      id: confirm-pickup-in-logs
+      title: Confirm Antigravity loaded the Elf server (needs a signed-in session)
+      does: Waits for Antigravity's own logs to mention the elf MCP server. Antigravity only loads MCP servers after Google sign-in, which no CI account has, so this step is skipped unless ANTIGRAVITY_TEST_SESSION is set.
+      humanExplanation: After you sign in to Antigravity, its logs show the Elf server connecting. This guide never signs in to Google, so the step is skipped in CI.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: |
+        for i in $(seq 1 24); do
+          if grep -rIiq -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null; then break; fi
+          sleep 5
+        done
+        grep -rhIi -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null | cut -c1-240 | head -8
+      kind: auto
+      skip_if: '[ -z "${ANTIGRAVITY_TEST_SESSION:-}" ]'
+      check: 'grep -rIiq -E "mcp_elf|server \"?elf\"?|\"elf\"" "$HOME/Library/Logs/Antigravity" 2>/dev/null'
+    - n: 7
       id: verify-live-connection
       title: Verify the Elf endpoint accepts your token
       does: Sends an MCP initialize request to the Elf endpoint with the bearer token from ELF_MCP_TOKEN and requires a 2xx response. Prints only the status code. Skipped when ELF_MCP_TOKEN is not set.
@@ -148,7 +162,7 @@ workflow:
       kind: auto
       skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
       check: 'true'
-    - n: 7
+    - n: 8
       id: verify-tool-cache
       title: Verify Antigravity cached the Elf server's tools
       does: After a successful connection Antigravity caches the server's tool schemas under ~/.gemini/antigravity/mcp/elf/. Requires a real token filled into the config, so it skips when ELF_MCP_TOKEN is unset.

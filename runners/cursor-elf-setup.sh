@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/cursor-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: 0cbc5b7d8be9841235f5d8d3bd544d228571796dd2cf8c18e952c42e76a3e17d
+# source-sha256: f7261b034e819b5bda0eb14d4825a74c676a4bd6fed1752884189e96fb7821c7
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -144,6 +144,8 @@ for a in /Applications/*.app; do
   fi
 done
 sleep 25
+osascript -e 'tell application id "com.todesktop.230313mzl4w4u92" to activate' >/dev/null 2>&1 || true
+sleep 3
 osascript -e 'tell application "System Events" to get name of every process whose background only is false' | tr ',' '\n'
 
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
@@ -282,6 +284,8 @@ for i in $(seq 1 24); do
   if find "$LOGS" -name 'mcp-server-user-elf*.log' 2>/dev/null | grep -q .; then break; fi
   if grep -rIl 'user-elf' "$LOGS" 2>/dev/null | grep -q .; then break; fi
 done
+osascript -e 'tell application id "com.todesktop.230313mzl4w4u92" to activate' >/dev/null 2>&1 || true
+sleep 3
 echo "--- Cursor MCP log files mentioning elf"
 find "$LOGS" -name '*mcp*' 2>/dev/null | sed "s#$HOME#~#" | head -20
 echo "--- elf lines (no secrets are logged)"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/antigravity-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: ab317f66491ec5d011d47987e2a2300beafe2ff339751d5661b5535de2370a15
+# source-sha256: 786c9bfce1c3ae5daff8ac58c4b3d66abcce205631010a391799c79e08b82cbe
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -129,6 +129,8 @@ if [ "$STEP_SKIPPED" != true ]; then
 xattr -dr com.apple.quarantine /Applications/Antigravity.app || true
 /usr/bin/open -a /Applications/Antigravity.app
 sleep 25
+osascript -e 'tell application id "com.google.antigravity" to activate' >/dev/null 2>&1 || true
+sleep 3
 osascript -e 'tell application "System Events" to get name of every process whose background only is false' | tr ',' '\n'
 
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
@@ -244,8 +246,8 @@ results.append(entry)
 open(results_file, 'w').write(json.dumps(results, indent=2))
 PY_REC
 if [ "$STEP_PASS" != true ]; then tail -n 5 "$STEP_STDERR" >&2 2>/dev/null || true; exit 1; fi
-# --- step 5: relaunch-and-confirm-pickup ---
-STEP_ID="relaunch-and-confirm-pickup"
+# --- step 5: relaunch-antigravity ---
+STEP_ID="relaunch-antigravity"
 STEP_STDOUT="$LOG_DIR/step-$STEP_ID.stdout"
 STEP_STDERR="$LOG_DIR/step-$STEP_ID.stderr"
 T0="$(python3 -c "import time; print(int(time.time()*1000))")"
@@ -259,26 +261,22 @@ sleep 5
 pkill -f "/Applications/Antigravity.app/" >/dev/null 2>&1 || true
 sleep 2
 /usr/bin/open -a /Applications/Antigravity.app
-L1="$HOME/Library/Logs/Antigravity"; L2="$HOME/.gemini/antigravity/log"; L3="$HOME/Library/Application Support/Antigravity/logs"
-for i in $(seq 1 24); do
-  sleep 5
-  if grep -rIiq -E 'mcp_config|mcp[-_ ]server|"elf"|server elf|mcp_elf' "$L1" "$L2" "$L3" 2>/dev/null; then break; fi
-done
-echo "--- log files"
-find "$L1" "$L2" "$L3" -type f 2>/dev/null | sed "s#$HOME#~#" | head -30
-echo "--- mcp lines"
-grep -rhIi -E 'mcp_config|mcp[-_ ]server|"elf"|server elf|mcp_elf' "$L1" "$L2" "$L3" 2>/dev/null | cut -c1-240 | head -12
+sleep 20
+osascript -e 'tell application id "com.google.antigravity" to activate' >/dev/null 2>&1 || true
+sleep 3
+python3 -c 'import json,os; d=json.load(open(os.path.expanduser("~/.gemini/config/mcp_config.json"))); print("config still has:", list(d["mcpServers"]))'
+echo "--- Antigravity auth state (from its own log)"
+grep -rhIi 'not logged into' "$HOME/Library/Logs/Antigravity" 2>/dev/null | cut -c1-200 | head -3 || true
 
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
-grep -rIiq -E 'mcp_config|mcp[-_ ]server|"elf"|server elf|mcp_elf' "$HOME/Library/Logs/Antigravity" "$HOME/.gemini/antigravity/log" "$HOME/Library/Application Support/Antigravity/logs" 2>/dev/null
-
+pgrep -f "/Applications/Antigravity.app/Contents/MacOS/" >/dev/null
 ) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
   fi
 fi
 if [ "$STEP_SKIPPED" != true ]; then
-  SHOT_PATH="$SHOT_DIR/relaunch-and-confirm-pickup.png"
+  SHOT_PATH="$SHOT_DIR/relaunch-antigravity.png"
   uid="$(id -u)"
   launchctl asuser "$uid" /usr/sbin/screencapture -x "$SHOT_PATH" >/dev/null 2>&1 || /usr/sbin/screencapture -x "$SHOT_PATH" >/dev/null 2>&1 || true
 fi
@@ -309,7 +307,62 @@ results.append(entry)
 open(results_file, 'w').write(json.dumps(results, indent=2))
 PY_REC
 if [ "$STEP_PASS" != true ]; then tail -n 5 "$STEP_STDERR" >&2 2>/dev/null || true; exit 1; fi
-# --- step 6: verify-live-connection ---
+# --- step 6: confirm-pickup-in-logs ---
+STEP_ID="confirm-pickup-in-logs"
+STEP_STDOUT="$LOG_DIR/step-$STEP_ID.stdout"
+STEP_STDERR="$LOG_DIR/step-$STEP_ID.stderr"
+T0="$(python3 -c "import time; print(int(time.time()*1000))")"
+STEP_PASS=true
+STEP_SKIPPED=false
+STEP_ERR=""
+if (
+[ -z "${ANTIGRAVITY_TEST_SESSION:-}" ]
+) > "$STEP_STDOUT" 2> "$STEP_STDERR"; then
+  STEP_SKIPPED=true
+fi
+if [ "$STEP_SKIPPED" != true ]; then
+  (
+for i in $(seq 1 24); do
+  if grep -rIiq -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null; then break; fi
+  sleep 5
+done
+grep -rhIi -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null | cut -c1-240 | head -8
+
+) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
+  if [ "$STEP_PASS" = true ]; then
+    (
+grep -rIiq -E "mcp_elf|server \"?elf\"?|\"elf\"" "$HOME/Library/Logs/Antigravity" 2>/dev/null
+) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
+  fi
+fi
+T1="$(python3 -c "import time; print(int(time.time()*1000))" )"
+python3 - "$RESULTS_FILE" "$STEP_STDERR" "$SHOT_DIR" "$STEP_ID" "$STEP_PASS" "$STEP_ERR" "$T0" "$T1" "$STEP_SKIPPED" <<'PY_REC'
+import hashlib, json, os, sys
+results_file, stderr_path, shot_dir, step_id, passed_raw, err, t0, t1, skipped_raw = sys.argv[1:10]
+results = json.load(open(results_file))
+entry = {
+  "stepId": step_id,
+  "passed": passed_raw == "true",
+  "skipped": skipped_raw == "true",
+  "durationMs": max(0, int(t1) - int(t0)),
+}
+if err:
+  tail = open(stderr_path).read().strip()[-300:] if os.path.exists(stderr_path) else ""
+  entry["error"] = f"{err}: {tail}" if tail else err
+shot = os.path.join(shot_dir, f"{step_id}.png")
+if os.path.exists(shot) and os.path.getsize(shot) > 0:
+  data = open(shot, "rb").read()
+  entry["screenshots"] = [{
+    "assetId": f"shot-{step_id}",
+    "sha256": hashlib.sha256(data).hexdigest(),
+    "uri": f"./screenshots/{step_id}.png",
+    "alt": step_id,
+  }]
+results.append(entry)
+open(results_file, 'w').write(json.dumps(results, indent=2))
+PY_REC
+if [ "$STEP_PASS" != true ]; then tail -n 5 "$STEP_STDERR" >&2 2>/dev/null || true; exit 1; fi
+# --- step 7: verify-live-connection ---
 STEP_ID="verify-live-connection"
 STEP_STDOUT="$LOG_DIR/step-$STEP_ID.stdout"
 STEP_STDERR="$LOG_DIR/step-$STEP_ID.stderr"
@@ -363,7 +416,7 @@ results.append(entry)
 open(results_file, 'w').write(json.dumps(results, indent=2))
 PY_REC
 if [ "$STEP_PASS" != true ]; then tail -n 5 "$STEP_STDERR" >&2 2>/dev/null || true; exit 1; fi
-# --- step 7: verify-tool-cache ---
+# --- step 8: verify-tool-cache ---
 STEP_ID="verify-tool-cache"
 STEP_STDOUT="$LOG_DIR/step-$STEP_ID.stdout"
 STEP_STDERR="$LOG_DIR/step-$STEP_ID.stderr"
