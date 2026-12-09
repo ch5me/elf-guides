@@ -94,7 +94,7 @@ jobs:
           echo "screen device index: ${SCREEN:-none}"
           nohup ffmpeg -hide_banner -loglevel warning -f avfoundation -capture_cursor 1 -framerate 30 \
             -i "${SCREEN:-1}:none" -t 1500 -c:v libx264 -preset veryfast -pix_fmt yuv420p \
-            -movflags +faststart "$GUIDE_OUT_DIR/demo.mp4" > "$GUIDE_OUT_DIR/ffmpeg.log" 2>&1 &
+            "$GUIDE_OUT_DIR/demo.mp4" > "$GUIDE_OUT_DIR/ffmpeg.log" 2>&1 &
           echo $! > "$GUIDE_OUT_DIR/ffmpeg.pid"
           # Marker for editing: lets step times be placed on the video's clock.
           date -u +%Y-%m-%dT%H:%M:%SZ > "$GUIDE_OUT_DIR/recording-started-at"
@@ -132,7 +132,7 @@ jobs:
         if: always()
         run: |
           PID=$(cat "$GUIDE_OUT_DIR/ffmpeg.pid" 2>/dev/null || true)
-          if [ -n "$PID" ]; then kill -INT "$PID" 2>/dev/null || true; for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done; fi
+          if [ -n "$PID" ]; then kill -INT "$PID" 2>/dev/null || true; for _ in $(seq 1 120); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done; fi
           cat "$GUIDE_OUT_DIR/ffmpeg.log" || true
           if [ -s "$GUIDE_OUT_DIR/demo.mp4" ]; then
             # The pinned static ffmpeg ships without ffprobe; read the duration from ffmpeg itself.
@@ -161,6 +161,7 @@ jobs:
       - name: Judge the recording (no blocking dialog at any point)
         if: always()
         run: |
+          ffmpeg -hide_banner -i "$GUIDE_OUT_DIR/demo.mp4" 2>&1 | grep -q Duration || { echo "::error::demo.mp4 is missing or unreadable"; exit 1; }
           [ -f "$GUIDE_OUT_DIR/dialog-watch.ok" ] || { echo "::error::dialog watchdog did not run; recording is unjudged"; exit 1; }
           cat "$GUIDE_OUT_DIR/window-owners.log" 2>/dev/null || true
           if [ -s "$GUIDE_OUT_DIR/blocking-dialogs.log" ]; then
