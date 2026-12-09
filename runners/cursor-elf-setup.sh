@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/cursor-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: f038de6c865da0849562b5c00b37de6ada7c6073dfbde0aa4b9b9972e22a2021
+# source-sha256: 0cbc5b7d8be9841235f5d8d3bd544d228571796dd2cf8c18e952c42e76a3e17d
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -139,6 +139,7 @@ if [ "$STEP_SKIPPED" != true ]; then
   (
 for a in /Applications/*.app; do
   if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$a/Contents/Info.plist" 2>/dev/null)" = "com.todesktop.230313mzl4w4u92" ]; then
+    xattr -dr com.apple.quarantine "$a" || true
     open "$a"; APP="$a"
   fi
 done

@@ -60,13 +60,14 @@ workflow:
     - n: 3
       id: launch-first-run
       title: Launch Antigravity and show its first-run window
-      does: Starts Antigravity with no prior state, waits for its window, and screenshots the first-run screen. It does not sign in to Google.
+      does: Clears the download quarantine flag (so Gatekeeper's "downloaded from the Internet" dialog does not block the run), starts Antigravity with no prior state, waits for its window, and screenshots the first-run screen. It does not sign in to Google.
       humanExplanation: Start Antigravity for the first time. It shows its welcome and sign-in window and stops there; no Google sign-in is needed for this guide.
       captureScreenshot: true
       redactSelectors:
         - "[data-secret]"
         - ".account-email"
       agentAction: |
+        xattr -dr com.apple.quarantine /Applications/Antigravity.app || true
         /usr/bin/open -a /Applications/Antigravity.app
         sleep 25
         osascript -e 'tell application "System Events" to get name of every process whose background only is false' | tr ',' '\n'

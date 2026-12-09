@@ -72,7 +72,7 @@ workflow:
     - n: 3
       id: launch-first-run
       title: Launch Cursor and show its first-run window
-      does: Opens Cursor with no prior state, waits for its window, and screenshots the first-run screen. It does not sign in.
+      does: Clears the download quarantine flag (so Gatekeeper's "downloaded from the Internet" dialog does not block the run), opens Cursor with no prior state, waits for its window, and screenshots the first-run screen. It does not sign in.
       humanExplanation: Open Cursor for the first time. It shows its welcome window and stops there; no vendor sign-in is needed for this guide.
       captureScreenshot: true
       redactSelectors:
@@ -81,6 +81,7 @@ workflow:
       agentAction: |
         for a in /Applications/*.app; do
           if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$a/Contents/Info.plist" 2>/dev/null)" = "com.todesktop.230313mzl4w4u92" ]; then
+            xattr -dr com.apple.quarantine "$a" || true
             open "$a"; APP="$a"
           fi
         done

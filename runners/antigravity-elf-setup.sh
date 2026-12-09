@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/antigravity-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: 509cd0c1cffa637a16a3f301e49c02281cb2783dc71b83725d7e89a39a88346f
+# source-sha256: ab317f66491ec5d011d47987e2a2300beafe2ff339751d5661b5535de2370a15
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -126,6 +126,7 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
+xattr -dr com.apple.quarantine /Applications/Antigravity.app || true
 /usr/bin/open -a /Applications/Antigravity.app
 sleep 25
 osascript -e 'tell application "System Events" to get name of every process whose background only is false' | tr ',' '\n'
