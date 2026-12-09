@@ -118,7 +118,8 @@ jobs:
           ELF_GUIDE_SIGN_IN: ${{ github.workspace }}/scripts/elf-email-sign-in.sh
           ELF_TEST_EMAIL: ${{ secrets.ELF_PROD_TEST_ACCOUNT_EMAIL }}
           MAILSLOT_TOKEN: ${{ secrets.ELF_PROD_MAILSLOT_ELF_DANCE_TOKEN }}
-        run: bash "runners/$GUIDE.sh"
+          ELF_MCP_TOKEN: ${{ secrets.ELF_PROD_TEST_ACCOUNT_TOKEN }}
+        run: bash scripts/run-in-terminal.sh
 
       - name: Capture what the app shows after the guide
         if: always()
