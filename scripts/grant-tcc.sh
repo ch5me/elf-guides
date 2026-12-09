@@ -18,17 +18,26 @@ USER_DB="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
 SYSTEM_DB="/Library/Application Support/com.apple.TCC/TCC.db"
 NOW=$(date +%s)
 
+sql() { # tccd keeps the database open; wait for its lock instead of failing.
+  local sudo_cmd="$1" db="$2" query="$3" i
+  for i in 1 2 3 4 5; do
+    $sudo_cmd sqlite3 -cmd ".timeout 10000" "$db" "$query" && return 0
+    sleep 2
+  done
+  return 1
+}
+
 grant() {
   local db="$1" service="kTCCService$2" sudo_cmd="$3"
   local cols
-  cols=$($sudo_cmd sqlite3 "$db" "SELECT count(*) FROM pragma_table_info('access');")
+  cols=$(sql "$sudo_cmd" "$db" "SELECT count(*) FROM pragma_table_info('access');")
   local values
   case "$cols" in
     17) values="'$service','$CLIENT',0,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$NOW,NULL,NULL,'UNUSED',$NOW" ;;
     14) values="'$service','$CLIENT',0,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$NOW,NULL" ;;
     *) echo "grant-tcc: unknown TCC schema ($cols columns) in $db" >&2; return 1 ;;
   esac
-  $sudo_cmd sqlite3 "$db" "INSERT OR REPLACE INTO access VALUES($values);"
+  sql "$sudo_cmd" "$db" "INSERT OR REPLACE INTO access VALUES($values);"
   echo "granted $service -> $CLIENT ($db)"
 }
 
