@@ -1,0 +1,100 @@
+# Parameterized Elf Hands workflow: install the OpenAI Codex Mac app and connect it to the Elf MCP server.
+# The Codex Mac app shares ~/.codex/config.toml with the Codex CLI, so the Elf server lives in [mcp_servers.elf].
+# The app is installed with the Homebrew cask codex-app (deprecated upstream, still installable; replacement is the ChatGPT app).
+# No OpenAI sign-in is performed: the guide shows the app's first-run window and stops there.
+# Steps that need a real Elf token are skipped when ELF_MCP_TOKEN is unset. Only the env var NAME is written to config.
+# Zero hardcoded secrets.
+workflow:
+  id: codex-mac-elf-setup
+  target_bundle: com.openai.codex
+  title: Install the Codex Mac app and connect it to Elf
+  close_on_done: false
+  params:
+    elf_mcp_url: "https://api.elf.dance/mcp/elf"
+    token_env: "ELF_MCP_TOKEN"
+    server_name: "elf"
+  guide:
+    slug: codex-mac-elf-setup
+    title: Install the Codex Mac App and Connect It to Elf
+    description: Install the Codex Mac app with Homebrew, verify its signature, launch it, register the Elf MCP server in the shared Codex config with env-var token auth, and confirm the app's Codex engine lists it.
+    category: ecosystem-compatibility
+    upstreamTargets:
+      - codex-macos
+      - elf-remote-mcp
+    variables:
+      ELF_MCP_URL:
+        env: ELF_MCP_URL
+        default: "https://api.elf.dance/mcp/elf"
+        description: Target Elf remote MCP endpoint URL provided via per-service env override or --param elf_mcp_url.
+      ELF_MCP_TOKEN_ENV:
+        env: ELF_MCP_TOKEN_ENV
+        default: ELF_MCP_TOKEN
+        description: Environment variable name holding the Elf bearer token (filled by Elf Vault or your credential provider).
+  steps:
+    - n: 1
+      id: install-codex-app
+      title: Install the Codex Mac app with Homebrew
+      does: Runs brew install --cask codex-app (skipped if /Applications/Codex.app already exists) and prints the installed version.
+      humanExplanation: Install the Codex desktop app with Homebrew, then confirm Codex.app is in Applications.
+      captureScreenshot: true
+      redactSelectors: []
+      agentAction: '/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/Codex.app/Contents/Info.plist'
+      kind: auto-wait
+      skip_if: '[ -d /Applications/Codex.app ]'
+      on_go: 'HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --cask codex-app'
+      on_go_timeout: 600
+      check: '[ -d /Applications/Codex.app ] && /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/Codex.app/Contents/Info.plist >/dev/null'
+    - n: 2
+      id: verify-signature
+      title: Verify the code signature and bundle id
+      does: Runs codesign --verify --deep --strict on Codex.app and prints its bundle identifier and signing team.
+      humanExplanation: Confirm the app is signed by OpenAI and the signature is intact before opening it.
+      captureScreenshot: true
+      redactSelectors: []
+      agentAction: 'APP=/Applications/Codex.app; codesign --verify --deep --strict "$APP" && /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist" && codesign -dv "$APP" 2>&1 | grep -E "^(Identifier|TeamIdentifier)="'
+      kind: auto
+      check: 'APP=/Applications/Codex.app; codesign --verify --deep --strict "$APP" >/dev/null 2>&1 && [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")" = "com.openai.codex" ]'
+    - n: 3
+      id: launch-first-run
+      title: Launch Codex and show its first-run window
+      does: Opens Codex.app and waits for its window. The app shows its OpenAI sign-in screen; the guide does not sign in.
+      humanExplanation: Open Codex from Applications. A new install shows the OpenAI sign-in screen, which this guide leaves alone.
+      captureScreenshot: true
+      redactSelectors: []
+      agentAction: 'open -a /Applications/Codex.app && sleep 15 && pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3'
+      kind: auto
+      check: 'open -g /Applications/Codex.app >/dev/null 2>&1; sleep 3; pgrep -f "/Codex.app/Contents/MacOS" >/dev/null'
+    - n: 4
+      id: check-elf-endpoint
+      title: Confirm the Elf MCP endpoint is reachable
+      does: Requests the Elf MCP URL without credentials and expects an HTTP response (200 or an auth challenge), not a connection or server error.
+      humanExplanation: Make sure the Elf MCP endpoint answers before wiring it into Codex.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 15 -w "%{http_code}\n" "$U"'
+      kind: auto
+      check: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" "$U" || echo 000)"; case "$code" in 000|5*) exit 1 ;; esac'
+    - n: 5
+      id: configure-codex-mcp
+      title: Register the Elf MCP server in the shared Codex config
+      does: Appends an [mcp_servers.elf] table to ~/.codex/config.toml (the file the Codex app and CLI both read) with the Elf URL and bearer_token_env_var, which stores only the variable NAME. Skipped if the entry already matches.
+      humanExplanation: The Codex app reads MCP servers from ~/.codex/config.toml. Add the elf server there with the name of the token environment variable, never the token itself.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'cat "${CODEX_HOME:-$HOME/.codex}/config.toml"'
+      kind: auto-wait
+      skip_if: 'CFG="${CODEX_HOME:-$HOME/.codex}/config.toml"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; [ -f "$CFG" ] && grep -q "^\[mcp_servers.$N\]" "$CFG" && grep -qF "\"$U\"" "$CFG"'
+      on_go: 'CFG="${CODEX_HOME:-$HOME/.codex}/config.toml"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; mkdir -p "$(dirname "$CFG")"; [ -f "$CFG" ] && cp -p "$CFG" "$CFG.bak-elf-mcp-$(date +%Y%m%d%H%M%S)"; printf "\n[mcp_servers.%s]\nurl = \"%s\"\nbearer_token_env_var = \"%s\"\n" "$N" "$U" "$TOK" >> "$CFG"'
+      on_go_timeout: 60
+      check: 'CFG="${CODEX_HOME:-$HOME/.codex}/config.toml"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; grep -q "^\[mcp_servers.$N\]" "$CFG" && grep -qF "\"$U\"" "$CFG" && grep -qF "\"$TOK\"" "$CFG"'
+    - n: 6
+      id: relaunch-and-discover
+      title: Relaunch Codex and look for what the app reads
+      does: Quits and reopens Codex.app, then lists the app's bundled Codex engine and any log files so the next step can prove it sees the config.
+      humanExplanation: Restart the app so it re-reads the config, and find the Codex engine bundled inside it.
+      captureScreenshot: true
+      redactSelectors: []
+      agentAction: 'osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 12; ls -la /Applications/Codex.app/Contents/Resources | head -n 40; find /Applications/Codex.app -type f -perm -u+x -name "codex*" 2>/dev/null | head; ls -la "$HOME/.codex" "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 40'
+      kind: auto
+      check: 'pgrep -f "/Codex.app/Contents/MacOS" >/dev/null'
