@@ -51,6 +51,14 @@ start() {
   if [ -z "$url" ]; then echo "live-view: tunnel did not come up"; tail -5 "$state/tunnel.log"; return 0; fi
   echo "$url" > "$state/url"
   echo "live-view: $url"
+  # Diagnostics: record whether the tunnel actually serves, and keep checking.
+  (
+    for _ in $(seq 1 900); do
+      echo "$(date +%T) tunnel=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "$url/step-results.json" || echo err) local=$(curl -s -o /dev/null -m 3 -w '%{http_code}' "http://127.0.0.1:$port/latest.jpg" || echo err) cf=$(kill -0 "$(cat "$state/tunnel.pid")" 2>/dev/null && echo up || echo DEAD) http=$(kill -0 "$(cat "$state/http.pid")" 2>/dev/null && echo up || echo DEAD)" >> "$state/watch.log"
+      sleep 4
+    done
+  ) >/dev/null 2>&1 &
+  echo $! > "$state/watch.pid"
   post_status pending "$url" "live view, run ${GITHUB_RUN_ID:-0}"
 }
 
@@ -58,7 +66,8 @@ stop() {
   state_in="${LIVE_VIEW_JOB_STATUS:-success}"
   s=success; [ "$state_in" = "success" ] || s=failure
   post_status "$s" "$run_url" "finished ($state_in), run ${GITHUB_RUN_ID:-0}"
-  for f in frames http tunnel; do
+  mkdir -p "$out/live-view-logs"; cp "$state"/*.log "$out/live-view-logs/" 2>/dev/null
+  for f in frames http tunnel watch; do
     [ -f "$state/$f.pid" ] && kill "$(cat "$state/$f.pid")" 2>/dev/null
   done
   rm -f "$out/latest.jpg"
