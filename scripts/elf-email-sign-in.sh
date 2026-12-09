@@ -16,7 +16,6 @@ osascript -e 'tell application "System Events" to key code 36' # Return submits 
 SINCE_MS=$(python3 -c 'import time; print(int(time.time()*1000))')
 $AX press Safari "Send sign-in code" 90
 CODE=$(python3 scripts/mailslot-code.py "$ELF_TEST_EMAIL" "$SINCE_MS" 150)
-[ -n "${GITHUB_ACTIONS:-}" ] && echo "::add-mask::$CODE"
 $AX type Safari "Sign-in code" "$CODE" 30
 $AX press Safari "Sign in with code" 30
 
