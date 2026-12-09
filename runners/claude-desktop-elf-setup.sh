@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/claude-desktop-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: 0332f2e40613777032db3508a06353ecdb6359b57a44d8732efd76c5f9a8bbb8
+# source-sha256: 4d0a14ee99b1a43827124767b7d15c1650505ddfa251e43f19c48aa41cafd36b
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"

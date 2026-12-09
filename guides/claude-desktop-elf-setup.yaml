@@ -86,9 +86,9 @@ workflow:
       check: 'CFG="${CLAUDE_DESKTOP_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=d[\"mcpServers\"][sys.argv[2]]; a=\" \".join(s[\"args\"]); assert s[\"command\"]==\"sh\" and sys.argv[3] in a and (chr(36)+sys.argv[4]) in a; print(a.replace(sys.argv[3],\"<elf-url>\"))" "$CFG" "$N" "$U" "$TOK"'
     - n: 5
       id: relaunch-and-verify-pickup
-      title: Relaunch Claude and confirm it read the Elf server config
-      does: Quits and reopens Claude, then lists Claude's log directory and checks the app's logs mention the elf server. Only file names are printed.
-      humanExplanation: Restart Claude so it reloads claude_desktop_config.json, then look in ~/Library/Logs/Claude for the elf server entry.
+      title: Relaunch Claude and capture its MCP log (the server itself loads only after sign-in)
+      does: Quits and reopens Claude, then lists its log directory and prints sanitized MCP log lines. Without an Anthropic sign-in the app starts no local MCP servers (its log says 0 servers), so this step proves the app relaunches cleanly and writes mcp.log; the elf server loads once you sign in.
+      humanExplanation: Restart Claude so it reloads claude_desktop_config.json. After you sign in, Claude starts the elf server and logs it to ~/Library/Logs/Claude/mcp-server-elf.log.
       captureScreenshot: true
       redactSelectors:
         - "[data-secret]"
