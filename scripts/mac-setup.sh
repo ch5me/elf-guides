@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage a clean Mac for recording: tidy Dock, plain wallpaper, dark terminal, no desktop clutter.
+# Stage a clean Mac for recording: tidy Dock, Elf wallpaper, dark terminal, no desktop clutter.
 # For disposable machines (GitHub macOS runners, Devin, a VM). Do not run it on your own Mac:
 # it empties the Dock and replaces the wallpaper.
 # Safe to re-run; every step sets a final state. Nothing here needs a GUI click or a prompt.
@@ -38,13 +38,8 @@ defaults write com.apple.WindowManager StageManagerHideWidgets -int 1
 defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
 killall Finder 2>/dev/null || true
 
-# --- Wallpaper: a dark gradient, set through AppKit (no Automation permission involved)
-wall="$HOME/Pictures/elf-guides-wallpaper.png"
-if command -v ffmpeg >/dev/null 2>&1; then
-  mkdir -p "$HOME/Pictures"
-  ffmpeg -v error -y -f lavfi -i "gradients=s=1920x1080:c0=0x1e1e2e:c1=0x45475a:x0=0:y0=0:x1=1920:y1=1080" -frames:v 1 "$wall" \
-    && swift "$HERE/set-wallpaper.swift" "$wall" && log "wallpaper set" || log "wallpaper not set"
-fi
+# --- Wallpaper: the Elf fluid wallpaper, set through AppKit (no Automation permission involved)
+swift "$HERE/set-wallpaper.swift" "$HERE/../assets/elf-wallpaper-1920x1080.png" && log "wallpaper set" || log "wallpaper not set"
 
 # --- Terminal.app (fallback terminal): dark built-in profile
 defaults write com.apple.Terminal "Default Window Settings" -string Pro
