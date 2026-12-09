@@ -56,6 +56,17 @@ jobs:
       - name: Run guide
         run: bash "runners/$GUIDE.sh"
 
+      - name: Explore sign-in (email)
+        if: always()
+        run: |
+          mkdir -p "$GUIDE_OUT_DIR/signin"
+          osascript -l JavaScript scripts/ax-press.js Elf "Continue with email" 150 2>&1 || true
+          sleep 15
+          screencapture -x "$GUIDE_OUT_DIR/signin/after-click.png" || true
+          osascript -e 'tell application "Safari" to get URL of front document' 2>&1 | sed -E 's/(code_challenge|state|code)=[^&]*/\1=<redacted>/g' || true
+          sleep 10
+          screencapture -x "$GUIDE_OUT_DIR/signin/after-25s.png" || true
+
       - name: Capture what the app shows after the guide
         if: always()
         run: |
