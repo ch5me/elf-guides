@@ -86,6 +86,32 @@ jobs:
           swiftc -O scripts/dialog-watch.swift -o "$RUNNER_TEMP/dialog-watch"
           nohup "$RUNNER_TEMP/dialog-watch" "$GUIDE_OUT_DIR" >/dev/null 2>&1 &
 
+      - name: Start live privacy masks
+        env:
+          ELF_TEST_EMAIL: ${{ secrets.ELF_PROD_TEST_ACCOUNT_EMAIL }}
+        run: |
+          # Black windows that macOS stacks directly above sensitive on-screen text; see the script.
+          mkdir -p "$GUIDE_OUT_DIR"
+          APP="$RUNNER_TEMP/LiveMask.app"
+          mkdir -p "$APP/Contents/MacOS"
+          swiftc -O scripts/live-mask.swift -o "$APP/Contents/MacOS/live-mask"
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>CFBundleIdentifier</key><string>dance.elf.guides.livemask</string>
+          <key>CFBundleExecutable</key><string>live-mask</string>
+          <key>CFBundleName</key><string>LiveMask</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>LSUIElement</key><true/>
+          </dict></plist>
+          PLIST
+          codesign --force --sign - "$APP"
+          bash scripts/grant-tcc.sh dance.elf.guides.livemask Accessibility
+          umask 077
+          printf '%s\n' "${ELF_TEST_EMAIL:-}" "e2e-prod" > "$RUNNER_TEMP/live-mask-hide.txt"
+          open -g "$APP" --args "$RUNNER_TEMP/live-mask-hide.txt" "$GUIDE_OUT_DIR/live-mask.log"
+          sleep 2; cat "$GUIDE_OUT_DIR/live-mask.log" || echo "::warning::live masks did not start"
+
       - name: Start screen recording
         run: |
           mkdir -p "$GUIDE_OUT_DIR"
