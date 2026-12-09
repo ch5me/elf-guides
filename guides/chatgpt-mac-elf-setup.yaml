@@ -49,7 +49,7 @@ workflow:
       redactSelectors:
         - "[data-secret]"
         - ".account-email"
-      agentAction: 'xattr -dr com.apple.quarantine /Applications/ChatGPT.app; open -a /Applications/ChatGPT.app; sleep 15'
+      agentAction: 'xattr -dr com.apple.quarantine /Applications/ChatGPT.app; open -a /Applications/ChatGPT.app; sleep 45'
       kind: auto
       check: 'pgrep -f "/ChatGPT.app/Contents/MacOS/" >/dev/null'
     - n: 3

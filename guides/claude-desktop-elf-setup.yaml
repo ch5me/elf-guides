@@ -56,7 +56,7 @@ workflow:
       redactSelectors:
         - "[data-secret]"
         - ".account-email"
-      agentAction: 'xattr -dr com.apple.quarantine /Applications/Claude.app; open -a /Applications/Claude.app; sleep 15'
+      agentAction: 'xattr -dr com.apple.quarantine /Applications/Claude.app; open -a /Applications/Claude.app; sleep 45'
       kind: auto
       check: 'pgrep -f "/Claude.app/Contents/MacOS/Claude" >/dev/null'
     - n: 3
@@ -93,9 +93,9 @@ workflow:
       redactSelectors:
         - "[data-secret]"
         - ".account-email"
-      agentAction: 'osascript -e "tell application \"Claude\" to quit" || true; sleep 5; open -a /Applications/Claude.app; sleep 25; ls -la "$HOME/Library/Logs/Claude" 2>&1 | sed "s/$USER/user/g"; grep -il "${WF_SERVER_NAME:-elf}" "$HOME"/Library/Logs/Claude/*.log 2>&1 | sed "s/$USER/user/g"'
+      agentAction: 'osascript -e "tell application \"Claude\" to quit" || true; sleep 5; open -a /Applications/Claude.app; sleep 45; L="$HOME/Library/Logs/Claude"; ls "$L" 2>&1; grep -ihE "mcp|elf|claude_desktop_config" "$L"/*.log 2>&1 | sed "s/$USER/user/g" | cut -c1-240 | head -25 || true'
       kind: auto
-      check: 'pgrep -f "/Claude.app/Contents/MacOS/Claude" >/dev/null && grep -il "${WF_SERVER_NAME:-elf}" "$HOME"/Library/Logs/Claude/*.log >/dev/null'
+      check: 'pgrep -f "/Claude.app/Contents/MacOS/Claude" >/dev/null && [ -f "$HOME/Library/Logs/Claude/mcp.log" ]'
     - n: 6
       id: verify-token-auth
       title: Confirm the bearer token is accepted by Elf

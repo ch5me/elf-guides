@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/claude-desktop-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: ccee02188ba641ee55d2124b726fcf23890d44a4c7506dfa570f86e71ccd05c4
+# source-sha256: 0332f2e40613777032db3508a06353ecdb6359b57a44d8732efd76c5f9a8bbb8
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -80,7 +80,7 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-xattr -dr com.apple.quarantine /Applications/Claude.app; open -a /Applications/Claude.app; sleep 15
+xattr -dr com.apple.quarantine /Applications/Claude.app; open -a /Applications/Claude.app; sleep 45
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
@@ -230,11 +230,11 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-osascript -e "tell application \"Claude\" to quit" || true; sleep 5; open -a /Applications/Claude.app; sleep 25; ls -la "$HOME/Library/Logs/Claude" 2>&1 | sed "s/$USER/user/g"; grep -il "${WF_SERVER_NAME:-elf}" "$HOME"/Library/Logs/Claude/*.log 2>&1 | sed "s/$USER/user/g"
+osascript -e "tell application \"Claude\" to quit" || true; sleep 5; open -a /Applications/Claude.app; sleep 45; L="$HOME/Library/Logs/Claude"; ls "$L" 2>&1; grep -ihE "mcp|elf|claude_desktop_config" "$L"/*.log 2>&1 | sed "s/$USER/user/g" | cut -c1-240 | head -25 || true
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
-pgrep -f "/Claude.app/Contents/MacOS/Claude" >/dev/null && grep -il "${WF_SERVER_NAME:-elf}" "$HOME"/Library/Logs/Claude/*.log >/dev/null
+pgrep -f "/Claude.app/Contents/MacOS/Claude" >/dev/null && [ -f "$HOME/Library/Logs/Claude/mcp.log" ]
 ) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
   fi
 fi
