@@ -168,6 +168,8 @@ jobs:
               -vf "fps=1/5,scale=640:-1,tile=3x2" -frames:v 1 "$GUIDE_OUT_DIR/contact-sheet-001.png" || true
           fi
           cat "$GUIDE_OUT_DIR/step-results.json" || true
+          # Replayable trace (ch5.hands-trace.v1): the same step list and frames Elf Studio plays back.
+          python3 scripts/hands-trace.py "$GUIDE_OUT_DIR" "guides/${{ matrix.guide }}.yaml" "guide-${{ matrix.guide }}-${{ github.run_id }}" || true
 
       - name: Stop live view
         if: always()

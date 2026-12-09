@@ -68,6 +68,13 @@ regenerating its runner and CI goes red.
 
 Check drift locally with `python3 scripts/check-runners.py`.
 
+## Replay a run
+
+Every artifact also holds `trace/<run>/`: `meta.json`, `trace.jsonl` (one line per step, schema
+`ch5.hands-trace.v1`) and `frames/`. It is the same format Elf records when an agent drives a browser
+or a Mac, so a CI run replays step by step in Elf Studio. `scripts/import-traces.sh <run id>` copies
+a finished run's traces into the local trace folder.
+
 ## Pinned apps (hermetic installs)
 
 `apps/apps.lock.json` pins every third-party app and CLI the guides install (vendor URL, version, sha256,
