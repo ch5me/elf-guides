@@ -9,12 +9,17 @@ on:
       mirror:
         description: App mirror stage (production or staging)
         default: production
+      force:
+        description: Record even if nothing a guide depends on has changed
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: [guides/**, runners/**, scripts/**, .github/workflows/record-guides.yml, .github/workflows/record-one.yml]
 
 permissions:
   contents: read
+  actions: read # look up which guide inputs were already recorded
   id-token: write # GitHub OIDC token for the private app mirror (scripts/fetch-app.sh)
 
 jobs:
@@ -24,10 +29,9 @@ jobs:
     outputs:
       canary: ${{ steps.plan.outputs.canary }}
       rest: ${{ steps.plan.outputs.rest }}
+      keys: ${{ steps.plan.outputs.keys }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Check committed runners are not stale
         run: python3 scripts/check-runners.py
@@ -35,33 +39,33 @@ jobs:
       - name: Choose guides to record
         id: plan
         env:
-          EVENT: ${{ github.event_name }}
           INPUT_GUIDE: ${{ inputs.guide }}
-          BEFORE: ${{ github.event.before }}
+          FORCE: ${{ inputs.force }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          all=$(ls guides/*.yaml | xargs -n1 basename | sed 's/\.yaml$//' | sort)
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            if [ -z "$INPUT_GUIDE" ] || [ "$INPUT_GUIDE" = "all" ]; then
-              chosen="$all"
-            elif [ -f "guides/$INPUT_GUIDE.yaml" ]; then
-              chosen="$INPUT_GUIDE"
-            else
-              echo "::error::unknown guide '$INPUT_GUIDE'"; exit 1
-            fi
+          # A guide is recorded once per set of inputs. Its key hashes everything a recording
+          # depends on in this repo: the guide, its runner, scripts/, the workflows and the app pins.
+          # A successful recording saves an Actions cache entry under that key; a key that is
+          # already there means the newest recording is still current, so the guide is skipped.
+          if [ -n "$INPUT_GUIDE" ] && [ "$INPUT_GUIDE" != "all" ]; then
+            [ -f "guides/$INPUT_GUIDE.yaml" ] || { echo "::error::unknown guide '$INPUT_GUIDE'"; exit 1; }
+            wanted="$INPUT_GUIDE"
           else
-            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-              changed=$(git ls-files)
-            else
-              changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-            fi
-            if echo "$changed" | grep -qE '^(scripts/|\.github/workflows/record-(guides|one)\.yml$)'; then
-              chosen="$all"
-            else
-              chosen=$(echo "$changed" | sed -nE 's#^(guides|runners)/([^/]+)\.(yaml|sh)$#\2#p' | sort -u | while read -r g; do if [ -f "guides/$g.yaml" ]; then echo "$g"; fi; done)
-            fi
+            wanted=$(ls guides/*.yaml | xargs -n1 basename | sed 's/\.yaml$//' | sort)
           fi
-          json=$(echo "$chosen" | grep -v '^$' | jq -R . | jq -sc . || true)
+          keys='{}'; chosen=""
+          for g in $wanted; do
+            key="recorded-$g-$(git ls-tree -r HEAD -- "guides/$g.yaml" "runners/$g.sh" scripts .github/workflows apps | git hash-object --stdin)"
+            keys=$(echo "$keys" | jq -c --arg g "$g" --arg k "$key" '. + {($g): $k}')
+            if [ "$FORCE" != "true" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=$key" --jq '.total_count' || echo 0)" != "0" ]; then
+              echo "skip $g: inputs unchanged since its last recording"
+            else
+              chosen="$chosen $g"
+            fi
+          done
+          json=$(echo $chosen | tr ' ' '\n' | grep -v '^$' | jq -R . | jq -sc . || true)
           [ -n "$json" ] || json='[]'
+          echo "keys=$keys" >> "$GITHUB_OUTPUT"
           # One guide records first and is judged; the rest only record if it passes.
           canary=$(echo "$json" | jq -r 'if index("elf-mac-app-install") then "elf-mac-app-install" else (.[0] // "") end')
           echo "canary=$canary" >> "$GITHUB_OUTPUT"
@@ -75,6 +79,7 @@ jobs:
     secrets: inherit
     with:
       guide: ${{ needs.plan.outputs.canary }}
+      key: ${{ fromJSON(needs.plan.outputs.keys)[needs.plan.outputs.canary] }}
       mirror: ${{ inputs.mirror || 'production' }}
 
   rest:
@@ -89,4 +94,5 @@ jobs:
     secrets: inherit
     with:
       guide: ${{ matrix.guide }}
+      key: ${{ fromJSON(needs.plan.outputs.keys)[matrix.guide] }}
       mirror: ${{ inputs.mirror || 'production' }}

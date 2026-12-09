@@ -22,8 +22,12 @@ cat > "$CMD" <<CMDEOF
 cd "$WS" || exit 1
 . "$ENVFILE"; rm -f "$ENVFILE"
 printf '\\e[3;0;25t\\e[8;48;170t'  # move to top-left and resize (xterm sequences; no Automation permission)
+touch "\$GUIDE_OUT_DIR/terminal-started"
 clear
 echo "=== Elf guide: \$GUIDE ==="
+# Decline app pop-ups (update nags and the like) while the guide runs; each one is logged.
+osascript -l JavaScript scripts/dismiss-popups.js "\$GUIDE_OUT_DIR/dismissed.log" >/dev/null 2>&1 &
+DISMISS=\$!
 echo
 STATE="\$(mktemp -d)"
 flush() {
@@ -43,13 +47,25 @@ wait \$PID; RC=\$?
 flush
 echo; echo "=== \$GUIDE finished: exit \$RC ==="
 sleep 5
+kill \$DISMISS 2>/dev/null
 echo \$RC > "\$GUIDE_OUT_DIR/exit-code"
 CMDEOF
 chmod 700 "$CMD"
 
 # `open` brings Terminal to the front; no osascript, which would trigger an Automation
 # permission prompt that covers the recording and blocks for ~2 minutes.
-open -a Terminal "$CMD"
+# Ghostty (staged by mac-setup.sh) is the preferred terminal; Terminal.app is the fallback.
+rm -f "$GUIDE_OUT_DIR/terminal-started"
+if [ -d /Applications/Ghostty.app ]; then
+  echo "initial-command = $CMD" > "$HOME/.config/ghostty/guide-run"
+  open -na Ghostty
+  for _ in $(seq 1 30); do [ -f "$GUIDE_OUT_DIR/terminal-started" ] && break; sleep 1; done
+fi
+if [ ! -f "$GUIDE_OUT_DIR/terminal-started" ]; then
+  echo "run-in-terminal: using Terminal.app"
+  pkill -x ghostty 2>/dev/null || true
+  open -a Terminal "$CMD"
+fi
 
 # Bounded wait; the job timeout (30m) is the outer limit.
 for _ in $(seq 1 1700); do

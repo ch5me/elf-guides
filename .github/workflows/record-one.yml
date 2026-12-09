@@ -6,6 +6,10 @@ on:
       guide:
         type: string
         required: true
+      key:
+        description: Content key of this guide's inputs; saved as a cache entry when the recording passes
+        type: string
+        required: true
       mirror:
         type: string
         default: production
@@ -46,6 +50,17 @@ jobs:
           APPS_FETCH_LOG: ${{ github.workspace }}/out/apps-fetch.log
         run: bash scripts/fetch-app.sh --for-guide "$GUIDE" || echo "::warning::app pre-fetch failed; guide will use its own install step"
 
+      - name: Cache Homebrew downloads for the Mac setup
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew/downloads
+          key: mac-setup-brew-${{ hashFiles('scripts/mac-setup.sh') }}
+
+      - name: Stage the Mac (Dock, wallpaper, terminal, display)
+        env:
+          MAC_SETUP_LOG: ${{ github.workspace }}/out/mac-setup.log
+        run: bash scripts/mac-setup.sh
+
       - name: Pre-grant app permissions
         run: |
           BUNDLE=$(sed -n 's/^  target_bundle: *//p' "guides/$GUIDE.yaml" | tr -d '"' | head -1)
@@ -53,10 +68,13 @@ jobs:
           # Guides run inside Terminal (run-in-terminal.sh), so Terminal is the process that takes
           # screenshots and drives apps through accessibility and System Events.
           bash scripts/grant-tcc.sh com.apple.Terminal ScreenCapture Accessibility ListenEvent PostEvent AppleEvents=com.apple.systemevents
+          bash scripts/grant-tcc.sh com.mitchellh.ghostty ScreenCapture Accessibility ListenEvent PostEvent AppleEvents=com.apple.systemevents
+          # The app under test should not nag about updates mid-recording (Sparkle-based apps).
+          if [ -n "$BUNDLE" ]; then defaults write "$BUNDLE" SUEnableAutomaticChecks -bool false; defaults write "$BUNDLE" SUAutomaticallyUpdate -bool false; fi
           # macOS 15 also asks, separately from TCC, before an app may skip the private window
           # picker ("Terminal is requesting to bypass the system private window picker").
           # Approvals live in replayd's plist keyed by executable path; pre-approve Terminal.
-          for exe in /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal /usr/sbin/screencapture; do
+          for exe in /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal /Applications/Ghostty.app/Contents/MacOS/ghostty /usr/sbin/screencapture; do
             defaults write "$HOME/Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals" "$exe" -date "3024-01-01 00:00:00 +0000"
           done
 
@@ -117,12 +135,18 @@ jobs:
           if [ -s "$GUIDE_OUT_DIR/demo.mp4" ]; then
             # The pinned static ffmpeg ships without ffprobe; read the duration from ffmpeg itself.
             ffmpeg -hide_banner -i "$GUIDE_OUT_DIR/demo.mp4" 2>&1 | grep -m1 Duration || true
-            ffmpeg -hide_banner -loglevel error -i "$GUIDE_OUT_DIR/demo.mp4" \
-              -vf "fps=1/5,scale=640:-1,tile=3x2" -frames:v 1 "$GUIDE_OUT_DIR/contact-sheet-001.png" || true
+            python3 scripts/review-video.py "$GUIDE_OUT_DIR/demo.mp4" || true
           fi
           cat "$GUIDE_OUT_DIR/step-results.json" || true
           # Replayable trace (ch5.hands-trace.v1): the same step list and frames Elf Studio plays back.
           python3 scripts/hands-trace.py "$GUIDE_OUT_DIR" "guides/${{ inputs.guide }}.yaml" "guide-${{ inputs.guide }}-${{ github.run_id }}" || true
+
+      - name: Report dismissed app pop-ups
+        if: always()
+        run: |
+          if [ -s "$GUIDE_OUT_DIR/dismissed.log" ]; then
+            while read -r line; do echo "::warning::Dismissed an app pop-up: $line"; done < "$GUIDE_OUT_DIR/dismissed.log"
+          fi
 
       - name: Upload recording
         if: always()
@@ -141,3 +165,10 @@ jobs:
             echo "::error::Blocking dialog appeared during the recording: $(tr '\n' ';' < "$GUIDE_OUT_DIR/blocking-dialogs.log")"
             exit 1
           fi
+
+      - name: Mark these inputs as recorded
+        run: echo "${{ inputs.key }}" > "$RUNNER_TEMP/recorded"
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/recorded
+          key: ${{ inputs.key }}
