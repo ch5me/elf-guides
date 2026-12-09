@@ -1,5 +1,7 @@
 # Parameterized Elf Hands workflow: install the Cursor Mac app on a clean macOS machine and connect it to the Elf MCP server.
 # Zero hardcoded secrets. Only the bearer token env var NAME (ELF_MCP_TOKEN) is written to Cursor's mcp.json, as a ${env:...} reference.
+# Cursor is now distributed as Grok Build (cask grok-build-app, old token cursor); the bundle id is unchanged.
+# Known Cursor bug: ${env:NAME} is not resolved when NAME ends in _TOKEN or _KEY, and the variable must be in the GUI app's environment (launch the app from a shell after exporting it, or use launchctl setenv). If the header stays unresolved, put the token literally in mcp.json.
 # No Cursor sign-in: the guide shows the first-run window and proves MCP pickup from Cursor's own MCP logs.
 # Steps that need the real token skip when ELF_MCP_TOKEN is unset (it is not available in CI).
 workflow:
@@ -91,7 +93,7 @@ workflow:
       id: configure-cursor-mcp
       title: Register the Elf MCP server in ~/.cursor/mcp.json
       does: Backs up any existing ~/.cursor/mcp.json and upserts mcpServers.elf with the Elf URL and an Authorization header that references the env var ELF_MCP_TOKEN. Skipped if it already matches.
-      humanExplanation: Cursor reads MCP servers from ~/.cursor/mcp.json. Only the environment variable name is written, never the token itself.
+      humanExplanation: Cursor reads MCP servers from ~/.cursor/mcp.json. Only the environment variable name is written, never the token itself. Cursor must be launched with that variable in its environment; a known Cursor bug leaves names ending in _TOKEN or _KEY unresolved, in which case paste the token into mcp.json instead.
       captureScreenshot: true
       redactSelectors:
         - "[data-secret]"

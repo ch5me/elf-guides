@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/antigravity-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: d1102beee1f220cfd309134288251f2d22c610a69b9367ed4716f3270615a4ac
+# source-sha256: 509cd0c1cffa637a16a3f301e49c02281cb2783dc71b83725d7e89a39a88346f
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -179,7 +179,7 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if (
 CFG="${ANTIGRAVITY_MCP_JSON:-$HOME/.gemini/config/mcp_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"
-[ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("url")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
+[ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("serverUrl")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
 
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR"; then
   STEP_SKIPPED=true
@@ -195,7 +195,7 @@ python3 - "$CFG" "$N" "$U" <<'PY'
 import json, os, sys
 p, n, u = sys.argv[1:4]
 d = json.load(open(p)) if os.path.exists(p) and os.path.getsize(p) else {}
-d.setdefault("mcpServers", {})[n] = {"url": u, "headers": {"Authorization": "Bearer ${ELF_MCP_TOKEN}"}}
+d.setdefault("mcpServers", {})[n] = {"serverUrl": u, "headers": {"Authorization": "Bearer ${ELF_MCP_TOKEN}"}}
 tmp = p + ".tmp"
 json.dump(d, open(tmp, "w"), indent=2)
 os.replace(tmp, p)
@@ -206,7 +206,7 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("mcpServers:"
   if [ "$STEP_PASS" = true ]; then
     (
 CFG="${ANTIGRAVITY_MCP_JSON:-$HOME/.gemini/config/mcp_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"
-[ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("url")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
+[ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("serverUrl")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
 
 ) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
   fi
@@ -332,6 +332,57 @@ case "$code" in 2*) exit 0 ;; *) exit 1 ;; esac
   if [ "$STEP_PASS" = true ]; then
     (
 true
+) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
+  fi
+fi
+T1="$(python3 -c "import time; print(int(time.time()*1000))" )"
+python3 - "$RESULTS_FILE" "$STEP_STDERR" "$SHOT_DIR" "$STEP_ID" "$STEP_PASS" "$STEP_ERR" "$T0" "$T1" "$STEP_SKIPPED" <<'PY_REC'
+import hashlib, json, os, sys
+results_file, stderr_path, shot_dir, step_id, passed_raw, err, t0, t1, skipped_raw = sys.argv[1:10]
+results = json.load(open(results_file))
+entry = {
+  "stepId": step_id,
+  "passed": passed_raw == "true",
+  "skipped": skipped_raw == "true",
+  "durationMs": max(0, int(t1) - int(t0)),
+}
+if err:
+  tail = open(stderr_path).read().strip()[-300:] if os.path.exists(stderr_path) else ""
+  entry["error"] = f"{err}: {tail}" if tail else err
+shot = os.path.join(shot_dir, f"{step_id}.png")
+if os.path.exists(shot) and os.path.getsize(shot) > 0:
+  data = open(shot, "rb").read()
+  entry["screenshots"] = [{
+    "assetId": f"shot-{step_id}",
+    "sha256": hashlib.sha256(data).hexdigest(),
+    "uri": f"./screenshots/{step_id}.png",
+    "alt": step_id,
+  }]
+results.append(entry)
+open(results_file, 'w').write(json.dumps(results, indent=2))
+PY_REC
+if [ "$STEP_PASS" != true ]; then tail -n 5 "$STEP_STDERR" >&2 2>/dev/null || true; exit 1; fi
+# --- step 7: verify-tool-cache ---
+STEP_ID="verify-tool-cache"
+STEP_STDOUT="$LOG_DIR/step-$STEP_ID.stdout"
+STEP_STDERR="$LOG_DIR/step-$STEP_ID.stderr"
+T0="$(python3 -c "import time; print(int(time.time()*1000))")"
+STEP_PASS=true
+STEP_SKIPPED=false
+STEP_ERR=""
+if (
+[ -z "${ELF_MCP_TOKEN:-}" ]
+) > "$STEP_STDOUT" 2> "$STEP_STDERR"; then
+  STEP_SKIPPED=true
+fi
+if [ "$STEP_SKIPPED" != true ]; then
+  (
+ls "$HOME/.gemini/antigravity/mcp/elf" | head -20
+
+) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
+  if [ "$STEP_PASS" = true ]; then
+    (
+ls "$HOME/.gemini/antigravity/mcp/elf"/*.json >/dev/null 2>&1
 ) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
   fi
 fi

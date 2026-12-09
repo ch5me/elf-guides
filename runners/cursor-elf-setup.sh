@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/cursor-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: d085d97acccc73bf60352861d4566ebbc3a15aa6647ec67f6c0c69bc742d791d
+# source-sha256: f038de6c865da0849562b5c00b37de6ada7c6073dfbde0aa4b9b9972e22a2021
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"

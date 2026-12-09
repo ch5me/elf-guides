@@ -1,6 +1,7 @@
 # Parameterized Elf Hands workflow: install Google Antigravity for Mac on a clean macOS machine and connect it to the Elf MCP server.
 # Zero hardcoded secrets. Only the bearer token env var NAME (ELF_MCP_TOKEN) is written to Antigravity's mcp_config.json, as a ${...} placeholder.
 # No Google sign-in: the guide shows the first-run window and proves pickup from Antigravity's own logs.
+# Antigravity documents no ${ENV} interpolation for remote headers, so the placeholder is only a name marker; a real token must be filled in by the user (Elf Vault) before the server can connect.
 # Steps that need the real token skip when ELF_MCP_TOKEN is unset (it is not available in CI).
 workflow:
   id: antigravity-elf-setup
@@ -75,7 +76,7 @@ workflow:
       id: configure-antigravity-mcp
       title: Register the Elf MCP server in mcp_config.json
       does: Backs up any existing ~/.gemini/config/mcp_config.json and upserts mcpServers.elf with the Elf URL and an Authorization header that references ELF_MCP_TOKEN by name. Skipped if it already matches.
-      humanExplanation: Antigravity reads global MCP servers from ~/.gemini/config/mcp_config.json. Only the environment variable name is written, never the token itself.
+      humanExplanation: Antigravity reads global MCP servers from ~/.gemini/config/mcp_config.json. Only the environment variable name is written as a placeholder, never the token itself. Antigravity does not document environment-variable expansion for remote headers, so replace the placeholder with your token (for example from Elf Vault) before connecting.
       captureScreenshot: true
       redactSelectors:
         - "[data-secret]"
@@ -90,7 +91,7 @@ workflow:
         import json, os, sys
         p, n, u = sys.argv[1:4]
         d = json.load(open(p)) if os.path.exists(p) and os.path.getsize(p) else {}
-        d.setdefault("mcpServers", {})[n] = {"url": u, "headers": {"Authorization": "Bearer ${ELF_MCP_TOKEN}"}}
+        d.setdefault("mcpServers", {})[n] = {"serverUrl": u, "headers": {"Authorization": "Bearer ${ELF_MCP_TOKEN}"}}
         tmp = p + ".tmp"
         json.dump(d, open(tmp, "w"), indent=2)
         os.replace(tmp, p)
@@ -99,10 +100,10 @@ workflow:
       kind: auto-wait
       skip_if: |
         CFG="${ANTIGRAVITY_MCP_JSON:-$HOME/.gemini/config/mcp_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"
-        [ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("url")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
+        [ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("serverUrl")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
       check: |
         CFG="${ANTIGRAVITY_MCP_JSON:-$HOME/.gemini/config/mcp_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"
-        [ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("url")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
+        [ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("serverUrl")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
     - n: 5
       id: relaunch-and-confirm-pickup
       title: Relaunch Antigravity and look for the Elf server in its logs
@@ -146,3 +147,15 @@ workflow:
       kind: auto
       skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
       check: 'true'
+    - n: 7
+      id: verify-tool-cache
+      title: Verify Antigravity cached the Elf server's tools
+      does: After a successful connection Antigravity caches the server's tool schemas under ~/.gemini/antigravity/mcp/elf/. Requires a real token filled into the config, so it skips when ELF_MCP_TOKEN is unset.
+      humanExplanation: Once the token is in place and Antigravity is signed in, confirm it listed the Elf tools by checking its tool cache.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: |
+        ls "$HOME/.gemini/antigravity/mcp/elf" | head -20
+      kind: auto
+      skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
+      check: 'ls "$HOME/.gemini/antigravity/mcp/elf"/*.json >/dev/null 2>&1'
