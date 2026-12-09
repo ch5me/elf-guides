@@ -64,7 +64,7 @@ workflow:
       redactSelectors:
         - "[data-secret]"
         - ".account-email"
-      agentAction: 'open -a "/Applications/Grok Bot.app" && sleep 12'
+      agentAction: 'xattr -dr com.apple.quarantine "/Applications/Grok Bot.app"; open -a "/Applications/Grok Bot.app" && sleep 12'
       kind: auto
       check: 'pgrep -f "/Grok Bot.app/Contents/MacOS/" >/dev/null'
     - n: 4

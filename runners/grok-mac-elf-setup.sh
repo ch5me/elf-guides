@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/grok-mac-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: ac4fa6417a204495c09a8ad10a9a485e1c871b077f4df3f1bd0e13fc156b73b2
+# source-sha256: 0653be0113598c937a5530fc08f8de4e581dd2cfc40e2eebd9435ab533825376
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -119,7 +119,7 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-open -a "/Applications/Grok Bot.app" && sleep 12
+xattr -dr com.apple.quarantine "/Applications/Grok Bot.app"; open -a "/Applications/Grok Bot.app" && sleep 12
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
