@@ -93,6 +93,9 @@ jobs:
         run: |
           BUNDLE=$(sed -n 's/^  target_bundle: *//p' "guides/$GUIDE.yaml" | tr -d '"' | head -1)
           if [ -n "$BUNDLE" ]; then bash scripts/grant-tcc.sh "$BUNDLE"; else echo "no target_bundle; skipping"; fi
+          # Guides run inside Terminal (run-in-terminal.sh), so Terminal is the process that takes
+          # screenshots and drives apps through accessibility and System Events.
+          bash scripts/grant-tcc.sh com.apple.Terminal ScreenCapture Accessibility ListenEvent PostEvent AppleEvents=com.apple.systemevents
 
       - name: Start screen recording
         run: |

@@ -2,7 +2,8 @@
 # Pre-grant macOS privacy (TCC) permissions to an app on a disposable CI runner.
 # GitHub-hosted macOS runners ship with SIP off and writable TCC databases, so this
 # replaces clicking "Allow" on permission prompts. Never run this on a real Mac.
-# Usage: scripts/grant-tcc.sh <bundle-id> [service ...]
+# Usage: scripts/grant-tcc.sh <bundle-id> [service ...]   (service: Microphone, ScreenCapture, ...,
+#        or AppleEvents=<target bundle id> to let the app control another app)
 set -euo pipefail
 
 if [ "${GITHUB_ACTIONS:-}" != "true" ] && [ "${ELF_GUIDE_SANDBOX_VM:-}" != "1" ]; then
@@ -28,17 +29,19 @@ sql() { # tccd keeps the database open; wait for its lock instead of failing.
 }
 
 grant() {
-  local db="$1" service="kTCCService$2" sudo_cmd="$3"
+  # $2 is a service name, or AppleEvents=<target bundle id> to allow controlling that app.
+  local db="$1" service="kTCCService${2%%=*}" sudo_cmd="$3" target="UNUSED"
+  [[ "$2" == *=* ]] && target="${2#*=}"
   local cols
   cols=$(sql "$sudo_cmd" "$db" "SELECT count(*) FROM pragma_table_info('access');")
   local values
   case "$cols" in
-    17) values="'$service','$CLIENT',0,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$NOW,NULL,NULL,'UNUSED',$NOW" ;;
-    14) values="'$service','$CLIENT',0,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$NOW,NULL" ;;
+    17) values="'$service','$CLIENT',0,2,4,1,NULL,NULL,0,'$target',NULL,0,$NOW,NULL,NULL,'UNUSED',$NOW" ;;
+    14) values="'$service','$CLIENT',0,2,4,1,NULL,NULL,0,'$target',NULL,0,$NOW,NULL" ;;
     *) echo "grant-tcc: unknown TCC schema ($cols columns) in $db" >&2; return 1 ;;
   esac
   sql "$sudo_cmd" "$db" "INSERT OR REPLACE INTO access VALUES($values);"
-  echo "granted $service -> $CLIENT ($db)"
+  echo "granted $service -> $CLIENT${target:+ (target $target)} ($db)"
 }
 
 for s in "${SERVICES[@]}"; do
