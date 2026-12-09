@@ -5,7 +5,7 @@
 workflow:
   id: chatgpt-mac-elf-setup
   title: Install ChatGPT for Mac and connect it to Elf
-  target_bundle: com.openai.chat
+  target_bundle: com.openai.codex
   close_on_done: false
   params:
     elf_mcp_url: "https://api.elf.dance/mcp/elf"
@@ -39,7 +39,7 @@ workflow:
       skip_if: 'codesign --verify --deep --strict /Applications/ChatGPT.app >/dev/null 2>&1'
       on_go: 'brew install --cask chatgpt'
       on_go_timeout: 600
-      check: 'APP=/Applications/ChatGPT.app; codesign --verify --deep --strict "$APP" && /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" && [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")" = "com.openai.chat" ]'
+      check: 'APP=/Applications/ChatGPT.app; codesign --verify --deep --strict "$APP" && /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" && [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")" = "com.openai.codex" ]'
     - n: 2
       id: launch-chatgpt-first-run
       title: Launch ChatGPT and show the first-run sign-in screen

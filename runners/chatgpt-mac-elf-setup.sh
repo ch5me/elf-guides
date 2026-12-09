@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/chatgpt-mac-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: a73e29a272786bdca1dae9d8a49b568f8bc826030fe9d5e05c191bcd7bba4a48
+# source-sha256: a235ed6ffa8690be1b83ee199e258944e67df9a360fce52aeb00d9c657beb304
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -32,7 +32,7 @@ brew install --cask chatgpt
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
-APP=/Applications/ChatGPT.app; codesign --verify --deep --strict "$APP" && /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" && [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")" = "com.openai.chat" ]
+APP=/Applications/ChatGPT.app; codesign --verify --deep --strict "$APP" && /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" && [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")" = "com.openai.codex" ]
 ) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
   fi
 fi
