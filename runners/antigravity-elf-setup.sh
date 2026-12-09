@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/antigravity-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: 786c9bfce1c3ae5daff8ac58c4b3d66abcce205631010a391799c79e08b82cbe
+# source-sha256: 8e0c2d3317cf79f838263598a2d219b79a728bab702b76c18bb0adfeb353363d
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -326,7 +326,7 @@ for i in $(seq 1 24); do
   if grep -rIiq -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null; then break; fi
   sleep 5
 done
-grep -rhIi -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null | cut -c1-240 | head -8
+grep -rhIi -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null | cut -c1-240 | head -8 || true
 
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then

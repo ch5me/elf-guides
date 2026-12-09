@@ -149,9 +149,9 @@ workflow:
         osascript -e 'tell application id "com.todesktop.230313mzl4w4u92" to activate' >/dev/null 2>&1 || true
         sleep 3
         echo "--- Cursor MCP log files mentioning elf"
-        find "$LOGS" -name '*mcp*' 2>/dev/null | sed "s#$HOME#~#" | head -20
+        find "$LOGS" -name '*mcp*' 2>/dev/null | sed "s#$HOME#~#" | head -20 || true
         echo "--- elf lines (no secrets are logged)"
-        grep -rhI -E 'user-elf|serverName="elf"' "$LOGS" 2>/dev/null | head -8
+        grep -rhI -E 'user-elf|serverName="elf"' "$LOGS" 2>/dev/null | head -8 || true
       kind: auto
       check: |
         LOGS="$HOME/Library/Application Support/Cursor/logs"

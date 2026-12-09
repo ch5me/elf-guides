@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/cursor-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: f7261b034e819b5bda0eb14d4825a74c676a4bd6fed1752884189e96fb7821c7
+# source-sha256: 5fb37565295481bcd46d2a634314163e429cb209b85492ce1bf20993808c7e57
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -287,9 +287,9 @@ done
 osascript -e 'tell application id "com.todesktop.230313mzl4w4u92" to activate' >/dev/null 2>&1 || true
 sleep 3
 echo "--- Cursor MCP log files mentioning elf"
-find "$LOGS" -name '*mcp*' 2>/dev/null | sed "s#$HOME#~#" | head -20
+find "$LOGS" -name '*mcp*' 2>/dev/null | sed "s#$HOME#~#" | head -20 || true
 echo "--- elf lines (no secrets are logged)"
-grep -rhI -E 'user-elf|serverName="elf"' "$LOGS" 2>/dev/null | head -8
+grep -rhI -E 'user-elf|serverName="elf"' "$LOGS" 2>/dev/null | head -8 || true
 
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then

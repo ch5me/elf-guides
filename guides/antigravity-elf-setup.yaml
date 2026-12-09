@@ -142,7 +142,7 @@ workflow:
           if grep -rIiq -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null; then break; fi
           sleep 5
         done
-        grep -rhIi -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null | cut -c1-240 | head -8
+        grep -rhIi -E 'mcp_elf|server "?elf"?|"elf"' "$HOME/Library/Logs/Antigravity" 2>/dev/null | cut -c1-240 | head -8 || true
       kind: auto
       skip_if: '[ -z "${ANTIGRAVITY_TEST_SESSION:-}" ]'
       check: 'grep -rIiq -E "mcp_elf|server \"?elf\"?|\"elf\"" "$HOME/Library/Logs/Antigravity" 2>/dev/null'
