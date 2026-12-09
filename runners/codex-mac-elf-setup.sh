@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/codex-mac-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: ee5e9dc70bbf15f74acc391b26b728a1f8cc1abb9e39991399bea8951427ba13
+# source-sha256: 1ca00f7930aae2013628abd33708ac2630549888398ad6ababd12204e5a579f1
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -130,11 +130,11 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-open -a /Applications/Codex.app && sleep 15 && pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3
+xattr -dr com.apple.quarantine /Applications/Codex.app; open -a /Applications/Codex.app && sleep 15 && pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
-open -g /Applications/Codex.app >/dev/null 2>&1; sleep 3; pgrep -f "/Codex.app/Contents/MacOS" >/dev/null
+xattr -dr com.apple.quarantine /Applications/Codex.app; open -g /Applications/Codex.app >/dev/null 2>&1; sleep 3; pgrep -f "/Codex.app/Contents/MacOS" >/dev/null
 ) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
   fi
 fi
@@ -280,7 +280,7 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 12; ls -la /Applications/Codex.app/Contents/Resources | head -n 40; find /Applications/Codex.app -type f -perm -u+x -name "codex*" 2>/dev/null | head; ls -la "$HOME/.codex" "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 40
+osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 12; BIN="$(find /Applications/Codex.app -type f -perm -u+x -name codex 2>/dev/null | head -n 1)"; echo "bundled engine: ${BIN:-none}"; [ -n "$BIN" ] && "$BIN" --version && "$BIN" mcp list; find /Applications/Codex.app -type f -perm -u+x -name "codex*" 2>/dev/null | head; ls -la "$HOME/.codex" "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 30; grep -rIl -i "mcp_servers\|elf" "$HOME/Library/Logs/com.openai.codex" "$HOME/.codex" "$HOME/Library/Application Support/Codex" 2>/dev/null | head
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (

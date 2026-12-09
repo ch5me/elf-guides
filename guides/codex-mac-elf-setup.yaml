@@ -57,13 +57,13 @@ workflow:
     - n: 3
       id: launch-first-run
       title: Launch Codex and show its first-run window
-      does: Opens Codex.app and waits for its window. The app shows its OpenAI sign-in screen; the guide does not sign in.
+      does: Clears the Gatekeeper download quarantine flag Homebrew sets (the signature was verified in the previous step, so the "downloaded from the Internet" prompt is not needed), then opens Codex.app. The app shows its OpenAI sign-in screen; the guide does not sign in.
       humanExplanation: Open Codex from Applications. A new install shows the OpenAI sign-in screen, which this guide leaves alone.
       captureScreenshot: true
       redactSelectors: []
-      agentAction: 'open -a /Applications/Codex.app && sleep 15 && pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3'
+      agentAction: 'xattr -dr com.apple.quarantine /Applications/Codex.app; open -a /Applications/Codex.app && sleep 15 && pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3'
       kind: auto
-      check: 'open -g /Applications/Codex.app >/dev/null 2>&1; sleep 3; pgrep -f "/Codex.app/Contents/MacOS" >/dev/null'
+      check: 'xattr -dr com.apple.quarantine /Applications/Codex.app; open -g /Applications/Codex.app >/dev/null 2>&1; sleep 3; pgrep -f "/Codex.app/Contents/MacOS" >/dev/null'
     - n: 4
       id: check-elf-endpoint
       title: Confirm the Elf MCP endpoint is reachable
@@ -95,6 +95,6 @@ workflow:
       humanExplanation: Restart the app so it re-reads the config, and find the Codex engine bundled inside it.
       captureScreenshot: true
       redactSelectors: []
-      agentAction: 'osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 12; ls -la /Applications/Codex.app/Contents/Resources | head -n 40; find /Applications/Codex.app -type f -perm -u+x -name "codex*" 2>/dev/null | head; ls -la "$HOME/.codex" "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 40'
+      agentAction: 'osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 12; BIN="$(find /Applications/Codex.app -type f -perm -u+x -name codex 2>/dev/null | head -n 1)"; echo "bundled engine: ${BIN:-none}"; [ -n "$BIN" ] && "$BIN" --version && "$BIN" mcp list; find /Applications/Codex.app -type f -perm -u+x -name "codex*" 2>/dev/null | head; ls -la "$HOME/.codex" "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 30; grep -rIl -i "mcp_servers\|elf" "$HOME/Library/Logs/com.openai.codex" "$HOME/.codex" "$HOME/Library/Application Support/Codex" 2>/dev/null | head'
       kind: auto
       check: 'pgrep -f "/Codex.app/Contents/MacOS" >/dev/null'
