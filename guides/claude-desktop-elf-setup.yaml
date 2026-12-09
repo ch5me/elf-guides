@@ -56,7 +56,7 @@ workflow:
       redactSelectors:
         - "[data-secret]"
         - ".account-email"
-      agentAction: 'open -a /Applications/Claude.app; sleep 15'
+      agentAction: 'xattr -dr com.apple.quarantine /Applications/Claude.app; open -a /Applications/Claude.app; sleep 15'
       kind: auto
       check: 'pgrep -f "/Claude.app/Contents/MacOS/Claude" >/dev/null'
     - n: 3

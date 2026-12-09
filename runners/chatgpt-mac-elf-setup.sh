@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/chatgpt-mac-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: a235ed6ffa8690be1b83ee199e258944e67df9a360fce52aeb00d9c657beb304
+# source-sha256: c29cdc651e8e24eeb2c6bc2997332cbce041065b9d6693b1617d62684f41b073
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -78,7 +78,7 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-open -a /Applications/ChatGPT.app; sleep 15
+xattr -dr com.apple.quarantine /Applications/ChatGPT.app; open -a /Applications/ChatGPT.app; sleep 15
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (

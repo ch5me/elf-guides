@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/claude-desktop-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: 38cddee218c6a46527ab51c39d67e9653f280770545ffcb25b2c4060e8736f4a
+# source-sha256: ccee02188ba641ee55d2124b726fcf23890d44a4c7506dfa570f86e71ccd05c4
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -80,7 +80,7 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-open -a /Applications/Claude.app; sleep 15
+xattr -dr com.apple.quarantine /Applications/Claude.app; open -a /Applications/Claude.app; sleep 15
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
