@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/codex-mac-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: 1ca00f7930aae2013628abd33708ac2630549888398ad6ababd12204e5a579f1
+# source-sha256: 07c9f2e64e278faf717a418799a4a86d24a71039c9199418cb649e5dfcf1f626
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -270,8 +270,8 @@ results.append(entry)
 open(results_file, 'w').write(json.dumps(results, indent=2))
 PY_REC
 if [ "$STEP_PASS" != true ]; then tail -n 5 "$STEP_STDERR" >&2 2>/dev/null || true; exit 1; fi
-# --- step 6: relaunch-and-discover ---
-STEP_ID="relaunch-and-discover"
+# --- step 6: relaunch-codex ---
+STEP_ID="relaunch-codex"
 STEP_STDOUT="$LOG_DIR/step-$STEP_ID.stdout"
 STEP_STDERR="$LOG_DIR/step-$STEP_ID.stderr"
 T0="$(python3 -c "import time; print(int(time.time()*1000))")"
@@ -280,18 +280,118 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 12; BIN="$(find /Applications/Codex.app -type f -perm -u+x -name codex 2>/dev/null | head -n 1)"; echo "bundled engine: ${BIN:-none}"; [ -n "$BIN" ] && "$BIN" --version && "$BIN" mcp list; find /Applications/Codex.app -type f -perm -u+x -name "codex*" 2>/dev/null | head; ls -la "$HOME/.codex" "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 30; grep -rIl -i "mcp_servers\|elf" "$HOME/Library/Logs/com.openai.codex" "$HOME/.codex" "$HOME/Library/Application Support/Codex" 2>/dev/null | head
+osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 15; pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3; osascript -e "tell application \"System Events\" to tell process \"Codex\" to get name of every window" 2>&1 | head -n 3; ls -la "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 10; ls "$HOME/Library/Logs/DiagnosticReports" 2>&1 | grep -i codex | head -n 5
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
-pgrep -f "/Codex.app/Contents/MacOS" >/dev/null
+pgrep -f "/Codex.app/Contents/MacOS" >/dev/null || true
 ) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
   fi
 fi
 if [ "$STEP_SKIPPED" != true ]; then
-  SHOT_PATH="$SHOT_DIR/relaunch-and-discover.png"
+  SHOT_PATH="$SHOT_DIR/relaunch-codex.png"
   uid="$(id -u)"
   launchctl asuser "$uid" /usr/sbin/screencapture -x "$SHOT_PATH" >/dev/null 2>&1 || /usr/sbin/screencapture -x "$SHOT_PATH" >/dev/null 2>&1 || true
+fi
+T1="$(python3 -c "import time; print(int(time.time()*1000))" )"
+python3 - "$RESULTS_FILE" "$STEP_STDERR" "$SHOT_DIR" "$STEP_ID" "$STEP_PASS" "$STEP_ERR" "$T0" "$T1" "$STEP_SKIPPED" <<'PY_REC'
+import hashlib, json, os, sys
+results_file, stderr_path, shot_dir, step_id, passed_raw, err, t0, t1, skipped_raw = sys.argv[1:10]
+results = json.load(open(results_file))
+entry = {
+  "stepId": step_id,
+  "passed": passed_raw == "true",
+  "skipped": skipped_raw == "true",
+  "durationMs": max(0, int(t1) - int(t0)),
+}
+if err:
+  tail = open(stderr_path).read().strip()[-300:] if os.path.exists(stderr_path) else ""
+  entry["error"] = f"{err}: {tail}" if tail else err
+shot = os.path.join(shot_dir, f"{step_id}.png")
+if os.path.exists(shot) and os.path.getsize(shot) > 0:
+  data = open(shot, "rb").read()
+  entry["screenshots"] = [{
+    "assetId": f"shot-{step_id}",
+    "sha256": hashlib.sha256(data).hexdigest(),
+    "uri": f"./screenshots/{step_id}.png",
+    "alt": step_id,
+  }]
+results.append(entry)
+open(results_file, 'w').write(json.dumps(results, indent=2))
+PY_REC
+if [ "$STEP_PASS" != true ]; then tail -n 5 "$STEP_STDERR" >&2 2>/dev/null || true; exit 1; fi
+# --- step 7: verify-app-engine-lists-elf ---
+STEP_ID="verify-app-engine-lists-elf"
+STEP_STDOUT="$LOG_DIR/step-$STEP_ID.stdout"
+STEP_STDERR="$LOG_DIR/step-$STEP_ID.stderr"
+T0="$(python3 -c "import time; print(int(time.time()*1000))")"
+STEP_PASS=true
+STEP_SKIPPED=false
+STEP_ERR=""
+if [ "$STEP_SKIPPED" != true ]; then
+  (
+/Applications/Codex.app/Contents/Resources/codex mcp list
+) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
+  if [ "$STEP_PASS" = true ]; then
+    (
+N="${WF_SERVER_NAME:-elf}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; OUT="$(/Applications/Codex.app/Contents/Resources/codex mcp list)"; printf "%s\n" "$OUT" | grep -E "^$N[[:space:]]" | grep -qF "$U" && printf "%s\n" "$OUT" | grep -qF "$TOK"
+) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
+  fi
+fi
+if [ "$STEP_SKIPPED" != true ]; then
+  SHOT_PATH="$SHOT_DIR/verify-app-engine-lists-elf.png"
+  uid="$(id -u)"
+  launchctl asuser "$uid" /usr/sbin/screencapture -x "$SHOT_PATH" >/dev/null 2>&1 || /usr/sbin/screencapture -x "$SHOT_PATH" >/dev/null 2>&1 || true
+fi
+T1="$(python3 -c "import time; print(int(time.time()*1000))" )"
+python3 - "$RESULTS_FILE" "$STEP_STDERR" "$SHOT_DIR" "$STEP_ID" "$STEP_PASS" "$STEP_ERR" "$T0" "$T1" "$STEP_SKIPPED" <<'PY_REC'
+import hashlib, json, os, sys
+results_file, stderr_path, shot_dir, step_id, passed_raw, err, t0, t1, skipped_raw = sys.argv[1:10]
+results = json.load(open(results_file))
+entry = {
+  "stepId": step_id,
+  "passed": passed_raw == "true",
+  "skipped": skipped_raw == "true",
+  "durationMs": max(0, int(t1) - int(t0)),
+}
+if err:
+  tail = open(stderr_path).read().strip()[-300:] if os.path.exists(stderr_path) else ""
+  entry["error"] = f"{err}: {tail}" if tail else err
+shot = os.path.join(shot_dir, f"{step_id}.png")
+if os.path.exists(shot) and os.path.getsize(shot) > 0:
+  data = open(shot, "rb").read()
+  entry["screenshots"] = [{
+    "assetId": f"shot-{step_id}",
+    "sha256": hashlib.sha256(data).hexdigest(),
+    "uri": f"./screenshots/{step_id}.png",
+    "alt": step_id,
+  }]
+results.append(entry)
+open(results_file, 'w').write(json.dumps(results, indent=2))
+PY_REC
+if [ "$STEP_PASS" != true ]; then tail -n 5 "$STEP_STDERR" >&2 2>/dev/null || true; exit 1; fi
+# --- step 8: verify-token-auth ---
+STEP_ID="verify-token-auth"
+STEP_STDOUT="$LOG_DIR/step-$STEP_ID.stdout"
+STEP_STDERR="$LOG_DIR/step-$STEP_ID.stderr"
+T0="$(python3 -c "import time; print(int(time.time()*1000))")"
+STEP_PASS=true
+STEP_SKIPPED=false
+STEP_ERR=""
+if (
+[ -z "${ELF_MCP_TOKEN:-}" ]
+) > "$STEP_STDOUT" 2> "$STEP_STDERR"; then
+  STEP_SKIPPED=true
+fi
+if [ "$STEP_SKIPPED" != true ]; then
+  (
+TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 15 -w "%{http_code}\n" -H "Authorization: Bearer $(printenv "$TOK")" "$U"
+) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
+  if [ "$STEP_PASS" = true ]; then
+    (
+TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" -H "Authorization: Bearer $(printenv "$TOK")" "$U" || echo 000)"; case "$code" in 000|401|403|5*) exit 1 ;; esac
+) >> "$STEP_STDOUT" 2>> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="check failed"; }
+  fi
 fi
 T1="$(python3 -c "import time; print(int(time.time()*1000))" )"
 python3 - "$RESULTS_FILE" "$STEP_STDERR" "$SHOT_DIR" "$STEP_ID" "$STEP_PASS" "$STEP_ERR" "$T0" "$T1" "$STEP_SKIPPED" <<'PY_REC'

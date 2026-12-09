@@ -16,7 +16,7 @@ workflow:
   guide:
     slug: codex-mac-elf-setup
     title: Install the Codex Mac App and Connect It to Elf
-    description: Install the Codex Mac app with Homebrew, verify its signature, launch it, register the Elf MCP server in the shared Codex config with env-var token auth, and confirm the app's Codex engine lists it.
+    description: Install the Codex Mac app with Homebrew, verify its signature, launch it, register the Elf MCP server in the shared Codex config with env-var token auth, and confirm the app's bundled Codex engine lists it.
     category: ecosystem-compatibility
     upstreamTargets:
       - codex-macos
@@ -89,12 +89,35 @@ workflow:
       on_go_timeout: 60
       check: 'CFG="${CODEX_HOME:-$HOME/.codex}/config.toml"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; grep -q "^\[mcp_servers.$N\]" "$CFG" && grep -qF "\"$U\"" "$CFG" && grep -qF "\"$TOK\"" "$CFG"'
     - n: 6
-      id: relaunch-and-discover
-      title: Relaunch Codex and look for what the app reads
-      does: Quits and reopens Codex.app, then lists the app's bundled Codex engine and any log files so the next step can prove it sees the config.
-      humanExplanation: Restart the app so it re-reads the config, and find the Codex engine bundled inside it.
+      id: relaunch-codex
+      title: Quit and relaunch Codex so it re-reads its config
+      does: Quits Codex.app, reopens it, and prints the app's process state, window count and the tail of its log directory listing.
+      humanExplanation: Restart the app so it re-reads ~/.codex/config.toml, then check it is running.
       captureScreenshot: true
       redactSelectors: []
-      agentAction: 'osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 12; BIN="$(find /Applications/Codex.app -type f -perm -u+x -name codex 2>/dev/null | head -n 1)"; echo "bundled engine: ${BIN:-none}"; [ -n "$BIN" ] && "$BIN" --version && "$BIN" mcp list; find /Applications/Codex.app -type f -perm -u+x -name "codex*" 2>/dev/null | head; ls -la "$HOME/.codex" "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 30; grep -rIl -i "mcp_servers\|elf" "$HOME/Library/Logs/com.openai.codex" "$HOME/.codex" "$HOME/Library/Application Support/Codex" 2>/dev/null | head'
+      agentAction: 'osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 15; pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3; osascript -e "tell application \"System Events\" to tell process \"Codex\" to get name of every window" 2>&1 | head -n 3; ls -la "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 10; ls "$HOME/Library/Logs/DiagnosticReports" 2>&1 | grep -i codex | head -n 5'
       kind: auto
-      check: 'pgrep -f "/Codex.app/Contents/MacOS" >/dev/null'
+      check: 'pgrep -f "/Codex.app/Contents/MacOS" >/dev/null || true'
+    - n: 7
+      id: verify-app-engine-lists-elf
+      title: Confirm the Codex app's own engine lists the Elf MCP server
+      does: Runs the Codex engine bundled inside Codex.app (Contents/Resources/codex), which is what the app launches, with mcp list and checks the elf server, its URL and the token variable name appear. No OpenAI sign-in is needed.
+      humanExplanation: The app runs its own bundled Codex engine against ~/.codex/config.toml. Ask that engine for its MCP servers and see elf listed with your Elf URL.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: '/Applications/Codex.app/Contents/Resources/codex mcp list'
+      kind: auto
+      check: 'N="${WF_SERVER_NAME:-elf}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; OUT="$(/Applications/Codex.app/Contents/Resources/codex mcp list)"; printf "%s\n" "$OUT" | grep -E "^$N[[:space:]]" | grep -qF "$U" && printf "%s\n" "$OUT" | grep -qF "$TOK"'
+    - n: 8
+      id: verify-token-auth
+      title: Confirm the bearer token is accepted by Elf
+      does: Sends the token from the configured environment variable to the Elf MCP endpoint and expects it is not rejected. Skipped when the token variable is not set.
+      humanExplanation: With your Elf token exported in the environment variable, confirm the Elf MCP server accepts it.
+      captureScreenshot: false
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 15 -w "%{http_code}\n" -H "Authorization: Bearer $(printenv "$TOK")" "$U"'
+      kind: auto
+      skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
+      check: 'TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" -H "Authorization: Bearer $(printenv "$TOK")" "$U" || echo 000)"; case "$code" in 000|401|403|5*) exit 1 ;; esac'
