@@ -101,6 +101,6 @@ workflow:
       redactSelectors:
         - "[data-secret]"
         - ".account-email"
-      agentAction: 'open -a "${ELF_APP_PATH:-/Applications/Elf.app}" && pgrep -f "/Elf.app/"'
+      agentAction: 'open -a "${ELF_APP_PATH:-/Applications/Elf.app}" && pgrep -f "/Elf.app/" && if [ -n "${ELF_GUIDE_SIGN_IN:-}" ]; then bash "$ELF_GUIDE_SIGN_IN"; fi'
       kind: auto
       check: 'APP="${ELF_APP_PATH:-/Applications/Elf.app}"; NAME=Elf; [ "${ELF_DESKTOP_STAGING:-0}" = 1 ] && NAME="Elf Staging"; DATA="${ELF_ACCOUNT_DATA_DIR:-$HOME/Library/Application Support/$NAME}"; pgrep -f "$APP/Contents/MacOS/Elf" >/dev/null && [ -s "$DATA/elf-account.bin" ]'

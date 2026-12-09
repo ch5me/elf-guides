@@ -229,7 +229,7 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-open -a "${ELF_APP_PATH:-/Applications/Elf.app}" && pgrep -f "/Elf.app/"
+open -a "${ELF_APP_PATH:-/Applications/Elf.app}" && pgrep -f "/Elf.app/" && if [ -n "${ELF_GUIDE_SIGN_IN:-}" ]; then bash "$ELF_GUIDE_SIGN_IN"; fi
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
