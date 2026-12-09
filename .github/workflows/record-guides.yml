@@ -15,8 +15,9 @@ permissions:
   statuses: write
 
 concurrency:
-  group: record-${{ github.ref }}-${{ inputs.guide || 'all' }}
-  cancel-in-progress: true
+  # pushes supersede earlier pushes; manual dispatches always run to completion
+  group: record-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   plan:
