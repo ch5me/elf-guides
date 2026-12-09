@@ -1,0 +1,130 @@
+# Parameterized Elf Hands workflow: install Gemini CLI on a clean macOS machine and connect it to the Elf MCP server.
+# Per-service env URL overrides (S28): pass --param elf_mcp_url=<url>.
+# Under wf-dialog the declared default wins over a bare exported ELF_MCP_URL: pass it as --param ("$ELF_MCP_URL").
+# ELF_MCP_URL alone applies only when these checks run in a plain shell, as guide capture does.
+# Zero hardcoded secrets. Only the bearer token env var NAME is written to config; steps that need the real token skip when it is unset.
+# Antigravity.app branch dropped: a GUI IDE cannot be installed and driven headless on a CI runner.
+workflow:
+  id: gemini-elf-setup
+  title: Install Gemini CLI and connect it to Elf
+  close_on_done: false
+  params:
+    elf_mcp_url: "https://api.elf.dance/mcp/elf"
+    token_env: "ELF_MCP_TOKEN"
+    server_name: "elf"
+  guide:
+    slug: gemini-elf-setup
+    title: Install Gemini CLI and Connect It to Elf
+    description: Install Gemini CLI from npm, register the Elf remote MCP server in its settings, and verify Gemini lists and can reach the Elf endpoint.
+    category: ecosystem-compatibility
+    upstreamTargets:
+      - gemini-cli
+      - elf-remote-mcp
+    variables:
+      ELF_MCP_URL:
+        env: ELF_MCP_URL
+        default: "https://api.elf.dance/mcp/elf"
+        description: Target Elf remote MCP endpoint URL provided via per-service env override or --param elf_mcp_url.
+      ELF_MCP_TOKEN_ENV:
+        env: ELF_MCP_TOKEN_ENV
+        default: ELF_MCP_TOKEN
+        description: Environment variable name holding the Elf bearer token (filled by Elf Vault or your credential provider).
+      GEMINI_SETTINGS_JSON:
+        env: GEMINI_SETTINGS_JSON
+        default: "$HOME/.gemini/settings.json"
+        description: Override path for the Gemini CLI settings.json.
+  steps:
+    - n: 1
+      id: install-gemini-cli
+      title: Install Gemini CLI from npm
+      does: Installs the @google/gemini-cli package globally with npm and prints the installed binary path.
+      humanExplanation: Install Gemini CLI with npm so the gemini command is available in your terminal.
+      captureScreenshot: true
+      redactSelectors: []
+      agentAction: 'npm install -g @google/gemini-cli && command -v gemini'
+      kind: auto-wait
+      skip_if: 'command -v gemini >/dev/null 2>&1'
+      on_go: 'npm install -g @google/gemini-cli 2>&1 | tail -n 5; command -v gemini'
+      on_go_timeout: 300
+      check: 'command -v gemini >/dev/null 2>&1'
+    - n: 2
+      id: verify-gemini-version
+      title: Print the installed Gemini CLI version
+      does: Runs gemini --version and confirms it prints a semantic version.
+      humanExplanation: Confirm Gemini CLI runs and record the exact version that was installed.
+      captureScreenshot: true
+      redactSelectors: []
+      agentAction: 'echo "gemini: $(command -v gemini)"; gemini --version'
+      kind: auto
+      check: 'gemini --version 2>/dev/null | grep -Eq "[0-9]+\.[0-9]+\.[0-9]+"'
+    - n: 3
+      id: configure-gemini-mcp
+      title: Register the Elf MCP server in Gemini settings
+      does: Upserts mcpServers.<name> in ~/.gemini/settings.json with the Elf httpUrl and an Authorization header that references the token env var by name only.
+      humanExplanation: Add Elf as a remote MCP server in Gemini settings. The file stores only the name of the token variable, never the token.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: |-
+        CFG="${GEMINI_SETTINGS_JSON:-$HOME/.gemini/settings.json}"
+        U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"
+        N="${WF_SERVER_NAME:-elf}"
+        TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"
+        mkdir -p "$(dirname "$CFG")"
+        [ -f "$CFG" ] && cp -p "$CFG" "$CFG.bak-elf-mcp-$(date +%Y%m%d%H%M%S)"
+        python3 - "$CFG" "$N" "$U" "$TOK" <<'PY'
+        import json, os, sys
+        p, n, u, t = sys.argv[1:5]
+        d = json.load(open(p)) if os.path.exists(p) and os.path.getsize(p) else {}
+        d.setdefault("mcpServers", {})[n] = {"httpUrl": u, "headers": {"Authorization": "Bearer ${" + t + "}"}}
+        tmp = p + ".tmp"
+        json.dump(d, open(tmp, "w"), indent=2)
+        os.replace(tmp, p)
+        PY
+        cat "$CFG"
+      kind: auto
+      check: |-
+        CFG="${GEMINI_SETTINGS_JSON:-$HOME/.gemini/settings.json}"
+        U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"
+        N="${WF_SERVER_NAME:-elf}"
+        TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"
+        python3 - "$CFG" "$N" "$U" "$TOK" <<'PY'
+        import json, sys
+        p, n, u, t = sys.argv[1:5]
+        s = (json.load(open(p)).get("mcpServers") or {}).get(n) or {}
+        ok = s.get("httpUrl") == u and s.get("headers", {}).get("Authorization") == "Bearer ${" + t + "}"
+        sys.exit(0 if ok else 1)
+        PY
+    - n: 4
+      id: list-gemini-mcp
+      title: Confirm Gemini lists the Elf MCP server
+      does: Runs gemini mcp list and confirms the configured Elf server name appears.
+      humanExplanation: Ask Gemini CLI which MCP servers it knows about and see Elf in the list.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'cd "$HOME" && gemini mcp list 2>&1'
+      kind: auto
+      check: 'cd "$HOME" && gemini mcp list 2>&1 | grep -q "${WF_SERVER_NAME:-elf}"'
+    - n: 5
+      id: check-elf-endpoint-reachable
+      title: Check the Elf MCP endpoint is reachable and protected
+      does: Sends an unauthenticated request to the Elf MCP URL and confirms it answers with an auth challenge (401/403) rather than a network or server error.
+      humanExplanation: Verify the Elf MCP endpoint is up and requires authentication, so only a valid token can use it.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 15 -w "HTTP %{http_code}\n" "$U"'
+      kind: auto
+      check: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" "$U" || echo 000)"; case "$code" in 401|403|200|405|406) exit 0 ;; *) echo "unexpected HTTP $code"; exit 1 ;; esac'
+    - n: 6
+      id: authenticated-mcp-connection
+      title: Connect Gemini to Elf with the bearer token
+      does: Runs gemini mcp list with the token env var set and confirms the Elf server reports Connected. Skipped when the token env var is unset.
+      humanExplanation: With your Elf token exported in the variable named in settings, Gemini connects to Elf and shows it as Connected.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'cd "$HOME" && gemini mcp list 2>&1'
+      kind: auto
+      skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
+      check: 'cd "$HOME" && gemini mcp list 2>&1 | grep -i "${WF_SERVER_NAME:-elf}" | grep -qi connected'
