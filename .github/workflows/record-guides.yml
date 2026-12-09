@@ -14,11 +14,6 @@ permissions:
   contents: read
   statuses: write
 
-concurrency:
-  # pushes supersede earlier pushes; manual dispatches always run to completion
-  group: record-${{ github.event_name == 'push' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
-
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -79,6 +74,9 @@ jobs:
     env:
       GUIDE: ${{ matrix.guide }}
       GUIDE_OUT_DIR: ${{ github.workspace }}/out
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ANALYTICS: 1
     steps:
       - uses: actions/checkout@v4
 
@@ -89,7 +87,7 @@ jobs:
           who; id -un
 
       - name: Install ffmpeg
-        run: brew install ffmpeg
+        run: command -v ffmpeg >/dev/null || brew install ffmpeg
 
       - name: Pre-grant app permissions
         run: |
