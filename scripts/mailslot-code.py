@@ -15,7 +15,7 @@ BASE = "https://mailslot-elf-dance.hassoncs.workers.dev/v1/inboxes"
 
 
 def get(url, token):
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "User-Agent": "elf-guides-ci"})
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.load(resp)
 
