@@ -1,0 +1,148 @@
+# Parameterized Elf Hands workflow: install Google Antigravity for Mac on a clean macOS machine and connect it to the Elf MCP server.
+# Zero hardcoded secrets. Only the bearer token env var NAME (ELF_MCP_TOKEN) is written to Antigravity's mcp_config.json, as a ${...} placeholder.
+# No Google sign-in: the guide shows the first-run window and proves pickup from Antigravity's own logs.
+# Steps that need the real token skip when ELF_MCP_TOKEN is unset (it is not available in CI).
+workflow:
+  id: antigravity-elf-setup
+  target_bundle: com.google.antigravity
+  title: Install Google Antigravity for Mac and connect it to Elf
+  close_on_done: false
+  params:
+    elf_mcp_url: "https://api.elf.dance/mcp/elf"
+    server_name: "elf"
+  guide:
+    slug: antigravity-elf-setup
+    title: Install Google Antigravity for Mac and Connect It to Elf
+    description: Install the Google Antigravity Mac app with Homebrew, verify its signature, register the Elf remote MCP server in ~/.gemini/config/mcp_config.json, relaunch, and check Antigravity's own logs for the server.
+    category: ecosystem-compatibility
+    upstreamTargets:
+      - antigravity-macos
+      - elf-remote-mcp
+    variables:
+      ELF_MCP_URL:
+        env: ELF_MCP_URL
+        default: "https://api.elf.dance/mcp/elf"
+        description: Target Elf remote MCP endpoint URL.
+      ANTIGRAVITY_MCP_JSON:
+        env: ANTIGRAVITY_MCP_JSON
+        default: "$HOME/.gemini/config/mcp_config.json"
+        description: Override path for Antigravity's global MCP configuration file.
+  steps:
+    - n: 1
+      id: install-antigravity
+      title: Install Antigravity with Homebrew
+      does: Installs the Google Antigravity Mac app with the Homebrew cask `antigravity` (skipped when /Applications/Antigravity.app is already installed).
+      humanExplanation: Install Antigravity from the official Homebrew cask, the documented command-line way to get the Mac app.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: |
+        brew install --cask antigravity 2>&1 | tail -n 15
+      kind: auto-wait
+      skip_if: '[ -d /Applications/Antigravity.app ]'
+      check: '[ -d /Applications/Antigravity.app ]'
+    - n: 2
+      id: verify-signature
+      title: Verify the Antigravity code signature and version
+      does: Runs codesign --verify --deep --strict on the app and prints its bundle id, version and signing team.
+      humanExplanation: Confirm the downloaded app is intact and signed by Google before you open it.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: |
+        A=/Applications/Antigravity.app
+        echo "bundle: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$A/Contents/Info.plist")"
+        echo "version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$A/Contents/Info.plist")"
+        codesign --verify --deep --strict "$A" && echo "codesign: ok"
+        codesign -dv "$A" 2>&1 | grep -E "^(Identifier|TeamIdentifier)="
+      kind: auto
+      check: |
+        [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /Applications/Antigravity.app/Contents/Info.plist)" = "com.google.antigravity" ] && codesign --verify --deep --strict /Applications/Antigravity.app
+    - n: 3
+      id: launch-first-run
+      title: Launch Antigravity and show its first-run window
+      does: Starts Antigravity with no prior state, waits for its window, and screenshots the first-run screen. It does not sign in to Google.
+      humanExplanation: Start Antigravity for the first time. It shows its welcome and sign-in window and stops there; no Google sign-in is needed for this guide.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: |
+        /usr/bin/open -a /Applications/Antigravity.app
+        sleep 25
+        osascript -e 'tell application "System Events" to get name of every process whose background only is false' | tr ',' '\n'
+      kind: auto
+      check: 'pgrep -f "/Applications/Antigravity.app/Contents/MacOS/" >/dev/null'
+    - n: 4
+      id: configure-antigravity-mcp
+      title: Register the Elf MCP server in mcp_config.json
+      does: Backs up any existing ~/.gemini/config/mcp_config.json and upserts mcpServers.elf with the Elf URL and an Authorization header that references ELF_MCP_TOKEN by name. Skipped if it already matches.
+      humanExplanation: Antigravity reads global MCP servers from ~/.gemini/config/mcp_config.json. Only the environment variable name is written, never the token itself.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".token-value"
+      agentAction: |
+        CFG="${ANTIGRAVITY_MCP_JSON:-$HOME/.gemini/config/mcp_config.json}"
+        U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"
+        N="${WF_SERVER_NAME:-elf}"
+        mkdir -p "$(dirname "$CFG")"
+        [ -f "$CFG" ] && cp -p "$CFG" "$CFG.bak-elf-mcp-$(date +%Y%m%d%H%M%S)"
+        python3 - "$CFG" "$N" "$U" <<'PY'
+        import json, os, sys
+        p, n, u = sys.argv[1:4]
+        d = json.load(open(p)) if os.path.exists(p) and os.path.getsize(p) else {}
+        d.setdefault("mcpServers", {})[n] = {"url": u, "headers": {"Authorization": "Bearer ${ELF_MCP_TOKEN}"}}
+        tmp = p + ".tmp"
+        json.dump(d, open(tmp, "w"), indent=2)
+        os.replace(tmp, p)
+        PY
+        python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("mcpServers:", list(d["mcpServers"]))' "$CFG"
+      kind: auto-wait
+      skip_if: |
+        CFG="${ANTIGRAVITY_MCP_JSON:-$HOME/.gemini/config/mcp_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"
+        [ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("url")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
+      check: |
+        CFG="${ANTIGRAVITY_MCP_JSON:-$HOME/.gemini/config/mcp_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"
+        [ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("url")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
+    - n: 5
+      id: relaunch-and-confirm-pickup
+      title: Relaunch Antigravity and look for the Elf server in its logs
+      does: Quits and restarts Antigravity, then waits for its own logs to mention the elf MCP server or the mcp_config.json it read.
+      humanExplanation: Restart Antigravity so it re-reads mcp_config.json, then check Antigravity's logs for the Elf server. This needs no Google sign-in.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: |
+        osascript -e 'tell application id "com.google.antigravity" to quit' >/dev/null 2>&1 || true
+        sleep 5
+        pkill -f "/Applications/Antigravity.app/" >/dev/null 2>&1 || true
+        sleep 2
+        /usr/bin/open -a /Applications/Antigravity.app
+        L1="$HOME/Library/Logs/Antigravity"; L2="$HOME/.gemini/antigravity/log"; L3="$HOME/Library/Application Support/Antigravity/logs"
+        for i in $(seq 1 24); do
+          sleep 5
+          if grep -rIiq -E 'mcp_config|mcp[-_ ]server|"elf"|server elf|mcp_elf' "$L1" "$L2" "$L3" 2>/dev/null; then break; fi
+        done
+        echo "--- log files"
+        find "$L1" "$L2" "$L3" -type f 2>/dev/null | sed "s#$HOME#~#" | head -30
+        echo "--- mcp lines"
+        grep -rhIi -E 'mcp_config|mcp[-_ ]server|"elf"|server elf|mcp_elf' "$L1" "$L2" "$L3" 2>/dev/null | cut -c1-240 | head -12
+      kind: auto
+      check: |
+        grep -rIiq -E 'mcp_config|mcp[-_ ]server|"elf"|server elf|mcp_elf' "$HOME/Library/Logs/Antigravity" "$HOME/.gemini/antigravity/log" "$HOME/Library/Application Support/Antigravity/logs" 2>/dev/null
+    - n: 6
+      id: verify-live-connection
+      title: Verify the Elf endpoint accepts your token
+      does: Sends an MCP initialize request to the Elf endpoint with the bearer token from ELF_MCP_TOKEN and requires a 2xx response. Prints only the status code. Skipped when ELF_MCP_TOKEN is not set.
+      humanExplanation: With your token in the environment, confirm the Elf endpoint answers a real MCP initialize call the way Antigravity will.
+      captureScreenshot: false
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: |
+        U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"
+        code="$(curl -s -o /dev/null -m 20 -w '%{http_code}' -X POST "$U" -H "Authorization: Bearer ${ELF_MCP_TOKEN}" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"elf-guide","version":"1"}}}')"
+        echo "initialize HTTP $code"
+        case "$code" in 2*) exit 0 ;; *) exit 1 ;; esac
+      kind: auto
+      skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
+      check: 'true'

@@ -1,0 +1,167 @@
+# Parameterized Elf Hands workflow: install the Cursor Mac app on a clean macOS machine and connect it to the Elf MCP server.
+# Zero hardcoded secrets. Only the bearer token env var NAME (ELF_MCP_TOKEN) is written to Cursor's mcp.json, as a ${env:...} reference.
+# No Cursor sign-in: the guide shows the first-run window and proves MCP pickup from Cursor's own MCP logs.
+# Steps that need the real token skip when ELF_MCP_TOKEN is unset (it is not available in CI).
+workflow:
+  id: cursor-elf-setup
+  target_bundle: com.todesktop.230313mzl4w4u92
+  title: Install Cursor for Mac and connect it to Elf
+  close_on_done: false
+  params:
+    elf_mcp_url: "https://api.elf.dance/mcp/elf"
+    server_name: "elf"
+  guide:
+    slug: cursor-elf-setup
+    title: Install Cursor for Mac and Connect It to Elf
+    description: Install the Cursor Mac app with Homebrew, verify its signature, register the Elf remote MCP server in ~/.cursor/mcp.json, relaunch, and confirm Cursor loaded the server from its own MCP log.
+    category: ecosystem-compatibility
+    upstreamTargets:
+      - cursor-macos
+      - elf-remote-mcp
+    variables:
+      ELF_MCP_URL:
+        env: ELF_MCP_URL
+        default: "https://api.elf.dance/mcp/elf"
+        description: Target Elf remote MCP endpoint URL.
+      CURSOR_MCP_JSON:
+        env: CURSOR_MCP_JSON
+        default: "$HOME/.cursor/mcp.json"
+        description: Override path for Cursor's user MCP configuration file.
+  steps:
+    - n: 1
+      id: install-cursor
+      title: Install Cursor with Homebrew
+      does: Installs the Cursor Mac app with the Homebrew cask `cursor` (skipped when an app with Cursor's bundle id is already in /Applications).
+      humanExplanation: Install Cursor from the official Homebrew cask, the documented command-line way to get the Mac app.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: |
+        brew install --cask cursor 2>&1 | tail -n 15
+      kind: auto-wait
+      skip_if: |
+        for a in /Applications/*.app; do [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$a/Contents/Info.plist" 2>/dev/null)" = "com.todesktop.230313mzl4w4u92" ] && exit 0; done; exit 1
+      check: |
+        for a in /Applications/*.app; do [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$a/Contents/Info.plist" 2>/dev/null)" = "com.todesktop.230313mzl4w4u92" ] && exit 0; done; exit 1
+    - n: 2
+      id: verify-signature
+      title: Verify the Cursor code signature and version
+      does: Finds the installed app by bundle id, runs codesign --verify --deep --strict, and prints its name, bundle id and version.
+      humanExplanation: Confirm the downloaded app is intact and signed by its developer before you open it.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: |
+        for a in /Applications/*.app; do
+          if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$a/Contents/Info.plist" 2>/dev/null)" = "com.todesktop.230313mzl4w4u92" ]; then
+            echo "app: $a"
+            echo "bundle: com.todesktop.230313mzl4w4u92"
+            echo "version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$a/Contents/Info.plist")"
+            codesign --verify --deep --strict "$a" && echo "codesign: ok"
+            codesign -dv "$a" 2>&1 | grep -E "^(Identifier|TeamIdentifier)="
+          fi
+        done
+      kind: auto
+      check: |
+        for a in /Applications/*.app; do
+          if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$a/Contents/Info.plist" 2>/dev/null)" = "com.todesktop.230313mzl4w4u92" ]; then
+            codesign --verify --deep --strict "$a" && exit 0
+          fi
+        done
+        exit 1
+    - n: 3
+      id: launch-first-run
+      title: Launch Cursor and show its first-run window
+      does: Opens Cursor with no prior state, waits for its window, and screenshots the first-run screen. It does not sign in.
+      humanExplanation: Open Cursor for the first time. It shows its welcome window and stops there; no vendor sign-in is needed for this guide.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: |
+        for a in /Applications/*.app; do
+          if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$a/Contents/Info.plist" 2>/dev/null)" = "com.todesktop.230313mzl4w4u92" ]; then
+            open "$a"; APP="$a"
+          fi
+        done
+        sleep 25
+        osascript -e 'tell application "System Events" to get name of every process whose background only is false' | tr ',' '\n'
+      kind: auto
+      check: |
+        pgrep -f "Contents/MacOS/(Cursor|Grok Build)" >/dev/null || pgrep -f "com.todesktop.230313mzl4w4u92" >/dev/null || pgrep -fl "Applications/.*(Cursor|Grok)" >/dev/null
+    - n: 4
+      id: configure-cursor-mcp
+      title: Register the Elf MCP server in ~/.cursor/mcp.json
+      does: Backs up any existing ~/.cursor/mcp.json and upserts mcpServers.elf with the Elf URL and an Authorization header that references the env var ELF_MCP_TOKEN. Skipped if it already matches.
+      humanExplanation: Cursor reads MCP servers from ~/.cursor/mcp.json. Only the environment variable name is written, never the token itself.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".token-value"
+      agentAction: |
+        CFG="${CURSOR_MCP_JSON:-$HOME/.cursor/mcp.json}"
+        U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"
+        N="${WF_SERVER_NAME:-elf}"
+        mkdir -p "$(dirname "$CFG")"
+        [ -f "$CFG" ] && cp -p "$CFG" "$CFG.bak-elf-mcp-$(date +%Y%m%d%H%M%S)"
+        python3 - "$CFG" "$N" "$U" <<'PY'
+        import json, os, sys
+        p, n, u = sys.argv[1:4]
+        d = json.load(open(p)) if os.path.exists(p) and os.path.getsize(p) else {}
+        d.setdefault("mcpServers", {})[n] = {"url": u, "headers": {"Authorization": "Bearer ${env:ELF_MCP_TOKEN}"}}
+        tmp = p + ".tmp"
+        json.dump(d, open(tmp, "w"), indent=2)
+        os.replace(tmp, p)
+        PY
+        python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("mcpServers:", list(d["mcpServers"]))' "$CFG"
+      kind: auto-wait
+      skip_if: |
+        CFG="${CURSOR_MCP_JSON:-$HOME/.cursor/mcp.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"
+        [ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("url")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${env:ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
+      check: |
+        CFG="${CURSOR_MCP_JSON:-$HOME/.cursor/mcp.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"
+        [ -f "$CFG" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=(d.get("mcpServers") or {}).get(sys.argv[2]) or {}; sys.exit(0 if s.get("url")==sys.argv[3] and (s.get("headers") or {}).get("Authorization")=="Bearer ${env:ELF_MCP_TOKEN}" else 1)' "$CFG" "$N" "$U"
+    - n: 5
+      id: relaunch-and-confirm-pickup
+      title: Relaunch Cursor and confirm it loaded the Elf server
+      does: Quits and reopens Cursor, then waits for Cursor's own MCP log to mention the elf server (the file mcp-server-user-elf.log, or a createClient line for it).
+      humanExplanation: Restart Cursor so it re-reads mcp.json, then check Cursor's MCP logs to see that it created a client for the Elf server. This needs no vendor sign-in.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: |
+        osascript -e 'tell application id "com.todesktop.230313mzl4w4u92" to quit' >/dev/null 2>&1 || true
+        sleep 5
+        pkill -f "com.todesktop.230313mzl4w4u92" >/dev/null 2>&1 || true
+        for a in /Applications/*.app; do
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$a/Contents/Info.plist" 2>/dev/null)" = "com.todesktop.230313mzl4w4u92" ] && open "$a"
+        done
+        LOGS="$HOME/Library/Application Support/Cursor/logs"
+        for i in $(seq 1 24); do
+          sleep 5
+          if find "$LOGS" -name 'mcp-server-user-elf*.log' 2>/dev/null | grep -q .; then break; fi
+          if grep -rIl 'user-elf' "$LOGS" 2>/dev/null | grep -q .; then break; fi
+        done
+        echo "--- Cursor MCP log files mentioning elf"
+        find "$LOGS" -name '*mcp*' 2>/dev/null | sed "s#$HOME#~#" | head -20
+        echo "--- elf lines (no secrets are logged)"
+        grep -rhI -E 'user-elf|serverName="elf"' "$LOGS" 2>/dev/null | head -8
+      kind: auto
+      check: |
+        LOGS="$HOME/Library/Application Support/Cursor/logs"
+        find "$LOGS" -name 'mcp-server-user-elf*.log' 2>/dev/null | grep -q . || grep -rIq -E 'user-elf|serverName="elf"' "$LOGS" 2>/dev/null
+    - n: 6
+      id: verify-live-connection
+      title: Verify the Elf endpoint accepts your token
+      does: Sends an MCP initialize request to the Elf endpoint with the bearer token from ELF_MCP_TOKEN and requires a 2xx response. Prints only the status code. Skipped when ELF_MCP_TOKEN is not set.
+      humanExplanation: With your token in the environment, confirm the Elf endpoint answers a real MCP initialize call the way Cursor will.
+      captureScreenshot: false
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: |
+        U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"
+        code="$(curl -s -o /dev/null -m 20 -w '%{http_code}' -X POST "$U" -H "Authorization: Bearer ${ELF_MCP_TOKEN}" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"elf-guide","version":"1"}}}')"
+        echo "initialize HTTP $code"
+        case "$code" in 2*) exit 0 ;; *) exit 1 ;; esac
+      kind: auto
+      skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
+      check: 'true'
