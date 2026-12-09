@@ -94,7 +94,7 @@ jobs:
           echo "screen device index: ${SCREEN:-none}"
           nohup ffmpeg -hide_banner -loglevel warning -f avfoundation -capture_cursor 1 -framerate 30 \
             -i "${SCREEN:-1}:none" -t 1500 -c:v libx264 -preset veryfast -pix_fmt yuv420p \
-            "$GUIDE_OUT_DIR/demo.mp4" > "$GUIDE_OUT_DIR/ffmpeg.log" 2>&1 &
+            -g 60 -movflags +frag_keyframe+empty_moov+default_base_moof "$GUIDE_OUT_DIR/demo.mp4" > "$GUIDE_OUT_DIR/ffmpeg.log" 2>&1 &
           echo $! > "$GUIDE_OUT_DIR/ffmpeg.pid"
           # Marker for editing: lets step times be placed on the video's clock.
           date -u +%Y-%m-%dT%H:%M:%SZ > "$GUIDE_OUT_DIR/recording-started-at"
@@ -132,7 +132,7 @@ jobs:
         if: always()
         run: |
           PID=$(cat "$GUIDE_OUT_DIR/ffmpeg.pid" 2>/dev/null || true)
-          if [ -n "$PID" ]; then kill -INT "$PID" 2>/dev/null || true; for _ in $(seq 1 120); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done; fi
+          if [ -n "$PID" ]; then kill -INT "$PID" 2>/dev/null || true; for _ in $(seq 1 30); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done; kill -9 "$PID" 2>/dev/null && echo "::warning::ffmpeg did not stop on its own; killed (the video is written in fragments, so it stays playable)"; fi
           cat "$GUIDE_OUT_DIR/ffmpeg.log" || true
           if [ -s "$GUIDE_OUT_DIR/demo.mp4" ]; then
             # The pinned static ffmpeg ships without ffprobe; read the duration from ffmpeg itself.
