@@ -98,10 +98,6 @@ jobs:
           echo $! > "$GUIDE_OUT_DIR/ffmpeg.pid"
           # Marker for editing: lets step times be placed on the video's clock.
           date -u +%Y-%m-%dT%H:%M:%SZ > "$GUIDE_OUT_DIR/recording-started-at"
-          python3 -c 'import time; print(int(time.time()*1000))' > "$GUIDE_OUT_DIR/recording-started-at-ms"
-          # Window geometry log: lets the privacy pass mask a region only where its own window shows.
-          swiftc -O scripts/window-log.swift -o "$RUNNER_TEMP/window-log" \
-            && nohup "$RUNNER_TEMP/window-log" "$GUIDE_OUT_DIR/windows.jsonl" >/dev/null 2>&1 &
           sleep 3
 
       - name: Run guide
