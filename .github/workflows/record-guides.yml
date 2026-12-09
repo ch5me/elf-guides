@@ -113,6 +113,12 @@ jobs:
           # Guides run inside Terminal (run-in-terminal.sh), so Terminal is the process that takes
           # screenshots and drives apps through accessibility and System Events.
           bash scripts/grant-tcc.sh com.apple.Terminal ScreenCapture Accessibility ListenEvent PostEvent AppleEvents=com.apple.systemevents
+          # macOS 15 also asks, separately from TCC, before an app may skip the private window
+          # picker ("Terminal is requesting to bypass the system private window picker").
+          # Approvals live in replayd's plist keyed by executable path; pre-approve Terminal.
+          for exe in /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal /usr/sbin/screencapture; do
+            defaults write "$HOME/Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals" "$exe" -date "3024-01-01 00:00:00 +0000"
+          done
 
       - name: Start screen recording
         run: |
