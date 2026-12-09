@@ -36,6 +36,11 @@ jobs:
       - name: Install ffmpeg
         run: brew install ffmpeg
 
+      - name: Pre-grant app permissions
+        run: |
+          BUNDLE=$(sed -n 's/^  target_bundle: *//p' "guides/$GUIDE.yaml" | tr -d '"' | head -1)
+          if [ -n "$BUNDLE" ]; then bash scripts/grant-tcc.sh "$BUNDLE"; else echo "no target_bundle; skipping"; fi
+
       - name: Start screen recording
         run: |
           mkdir -p "$GUIDE_OUT_DIR"

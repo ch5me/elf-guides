@@ -5,6 +5,7 @@
 # Zero hardcoded credentials or PII.
 workflow:
   id: elf-mac-app-install
+  target_bundle: dance.elf.desktop
   title: Install and verify Elf Mac app on macOS
   close_on_done: false
   params:
