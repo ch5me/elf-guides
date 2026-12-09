@@ -6,6 +6,9 @@ on:
       guide:
         description: Guide slug (file name under guides/ without .yaml), or "all"
         default: all
+      mirror:
+        description: App mirror stage (production or staging)
+        default: production
   push:
     branches: [main]
     paths: [guides/**, runners/**, scripts/**, .github/workflows/record-guides.yml]
@@ -88,6 +91,8 @@ jobs:
           who; id -un
 
       - name: Install ffmpeg (pinned, from the mirror)
+        env:
+          APPS_MIRROR_STAGE: ${{ inputs.mirror }}
         run: |
           mkdir -p "$GUIDE_OUT_DIR"
           export APPS_FETCH_LOG="$GUIDE_OUT_DIR/apps-fetch.log"
@@ -96,6 +101,7 @@ jobs:
 
       - name: Pre-fetch pinned apps into the cache (guides opt in with scripts/fetch-app.sh <name> --install)
         env:
+          APPS_MIRROR_STAGE: ${{ inputs.mirror }}
           APPS_CACHE_DIR: ${{ runner.temp }}/elf-apps
           APPS_FETCH_LOG: ${{ github.workspace }}/out/apps-fetch.log
         run: bash scripts/fetch-app.sh --for-guide "$GUIDE" || echo "::warning::app pre-fetch failed; guide will use its own install step"
