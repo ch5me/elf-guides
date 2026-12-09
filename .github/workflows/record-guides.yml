@@ -11,7 +11,7 @@ on:
         default: production
   push:
     branches: [main]
-    paths: [guides/**, runners/**, scripts/**, .github/workflows/record-guides.yml]
+    paths: [guides/**, runners/**, scripts/**, .github/workflows/record-guides.yml, .github/workflows/record-one.yml]
 
 permissions:
   contents: read
@@ -23,7 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      guides: ${{ steps.plan.outputs.guides }}
+      canary: ${{ steps.plan.outputs.canary }}
+      rest: ${{ steps.plan.outputs.rest }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,7 +55,7 @@ jobs:
             else
               changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
             fi
-            if echo "$changed" | grep -qE '^(scripts/|\.github/workflows/record-guides\.yml$)'; then
+            if echo "$changed" | grep -qE '^(scripts/|\.github/workflows/record-(guides|one)\.yml$)'; then
               chosen="$all"
             else
               chosen=$(echo "$changed" | sed -nE 's#^(guides|runners)/([^/]+)\.(yaml|sh)$#\2#p' | sort -u | while read -r g; do if [ -f "guides/$g.yaml" ]; then echo "$g"; fi; done)
@@ -62,127 +63,31 @@ jobs:
           fi
           json=$(echo "$chosen" | grep -v '^$' | jq -R . | jq -sc . || true)
           [ -n "$json" ] || json='[]'
-          echo "guides=$json" >> "$GITHUB_OUTPUT"
-          echo "Recording: $json"
+          # One guide records first and is judged; the rest only record if it passes.
+          canary=$(echo "$json" | jq -r 'if index("elf-mac-app-install") then "elf-mac-app-install" else (.[0] // "") end')
+          echo "canary=$canary" >> "$GITHUB_OUTPUT"
+          echo "rest=$(echo "$json" | jq -c --arg c "$canary" 'map(select(. != $c))')" >> "$GITHUB_OUTPUT"
+          echo "Recording: $json (canary: $canary)"
 
-  record:
+  canary:
     needs: plan
-    if: needs.plan.outputs.guides != '[]'
-    runs-on: macos-15
-    timeout-minutes: 30
+    if: needs.plan.outputs.canary != ''
+    uses: ./.github/workflows/record-one.yml
+    secrets: inherit
+    with:
+      guide: ${{ needs.plan.outputs.canary }}
+      mirror: ${{ inputs.mirror || 'production' }}
+
+  rest:
+    needs: [plan, canary]
+    if: needs.plan.outputs.rest != '[]'
     strategy:
       fail-fast: false
       max-parallel: 5
       matrix:
-        guide: ${{ fromJSON(needs.plan.outputs.guides) }}
-    env:
-      GUIDE: ${{ matrix.guide }}
-      GUIDE_OUT_DIR: ${{ github.workspace }}/out
-      HOMEBREW_NO_AUTO_UPDATE: 1
-      HOMEBREW_NO_INSTALL_CLEANUP: 1
-      HOMEBREW_NO_ANALYTICS: 1
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Runner facts
-        run: |
-          sw_vers; uname -m; sysctl -n hw.model
-          system_profiler SPDisplaysDataType | grep -E "Resolution|Display Type" || true
-          who; id -un
-
-      - name: Install ffmpeg (pinned, from the mirror)
-        env:
-          APPS_MIRROR_STAGE: ${{ inputs.mirror }}
-        run: |
-          mkdir -p "$GUIDE_OUT_DIR"
-          export APPS_FETCH_LOG="$GUIDE_OUT_DIR/apps-fetch.log"
-          bash scripts/fetch-app.sh ffmpeg --install \
-            || command -v ffmpeg >/dev/null || brew install ffmpeg
-
-      - name: Pre-fetch pinned apps into the cache (guides opt in with scripts/fetch-app.sh <name> --install)
-        env:
-          APPS_MIRROR_STAGE: ${{ inputs.mirror }}
-          APPS_CACHE_DIR: ${{ runner.temp }}/elf-apps
-          APPS_FETCH_LOG: ${{ github.workspace }}/out/apps-fetch.log
-        run: bash scripts/fetch-app.sh --for-guide "$GUIDE" || echo "::warning::app pre-fetch failed; guide will use its own install step"
-
-      - name: Pre-grant app permissions
-        run: |
-          BUNDLE=$(sed -n 's/^  target_bundle: *//p' "guides/$GUIDE.yaml" | tr -d '"' | head -1)
-          if [ -n "$BUNDLE" ]; then bash scripts/grant-tcc.sh "$BUNDLE"; else echo "no target_bundle; skipping"; fi
-          # Guides run inside Terminal (run-in-terminal.sh), so Terminal is the process that takes
-          # screenshots and drives apps through accessibility and System Events.
-          bash scripts/grant-tcc.sh com.apple.Terminal ScreenCapture Accessibility ListenEvent PostEvent AppleEvents=com.apple.systemevents
-          # macOS 15 also asks, separately from TCC, before an app may skip the private window
-          # picker ("Terminal is requesting to bypass the system private window picker").
-          # Approvals live in replayd's plist keyed by executable path; pre-approve Terminal.
-          for exe in /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal /usr/sbin/screencapture; do
-            defaults write "$HOME/Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals" "$exe" -date "3024-01-01 00:00:00 +0000"
-          done
-
-      - name: Start screen recording
-        run: |
-          mkdir -p "$GUIDE_OUT_DIR"
-          ffmpeg -hide_banner -f avfoundation -list_devices true -i "" 2>&1 | tee "$GUIDE_OUT_DIR/avfoundation-devices.txt" || true
-          SCREEN=$(grep -m1 -oE '\[[0-9]+\] Capture screen 0' "$GUIDE_OUT_DIR/avfoundation-devices.txt" | grep -oE '^\[[0-9]+' | tr -d '[')
-          echo "screen device index: ${SCREEN:-none}"
-          nohup ffmpeg -hide_banner -loglevel warning -f avfoundation -capture_cursor 1 -framerate 30 \
-            -i "${SCREEN:-1}:none" -t 1500 -c:v libx264 -preset veryfast -pix_fmt yuv420p \
-            -movflags +faststart "$GUIDE_OUT_DIR/demo.mp4" > "$GUIDE_OUT_DIR/ffmpeg.log" 2>&1 &
-          echo $! > "$GUIDE_OUT_DIR/ffmpeg.pid"
-          sleep 3
-
-      - name: Start live view
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: bash scripts/live-view.sh start
-
-      - name: Run guide
-        env:
-          ELF_GUIDE_SIGN_IN: ${{ github.workspace }}/scripts/elf-email-sign-in.sh
-          ELF_TEST_EMAIL: ${{ secrets.ELF_PROD_TEST_ACCOUNT_EMAIL }}
-          MAILSLOT_TOKEN: ${{ secrets.ELF_PROD_MAILSLOT_ELF_DANCE_TOKEN }}
-          ELF_MCP_TOKEN: ${{ secrets.ELF_PROD_TEST_ACCOUNT_TOKEN }}
-        run: bash scripts/run-in-terminal.sh
-
-      - name: Capture what the app shows after the guide
-        if: always()
-        run: |
-          mkdir -p "$GUIDE_OUT_DIR/after"
-          for i in 1 2 3 4 5 6 7 8 9; do
-            screencapture -x "$GUIDE_OUT_DIR/after/t$((i * 10))s.png" || true
-            sleep 10
-          done
-
-      - name: Stop recording and build contact sheet
-        if: always()
-        run: |
-          PID=$(cat "$GUIDE_OUT_DIR/ffmpeg.pid" 2>/dev/null || true)
-          if [ -n "$PID" ]; then kill -INT "$PID" 2>/dev/null || true; for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 1; done; fi
-          cat "$GUIDE_OUT_DIR/ffmpeg.log" || true
-          if [ -s "$GUIDE_OUT_DIR/demo.mp4" ]; then
-            # The pinned static ffmpeg ships without ffprobe; read the duration from ffmpeg itself.
-            ffmpeg -hide_banner -i "$GUIDE_OUT_DIR/demo.mp4" 2>&1 | grep -m1 Duration || true
-            ffmpeg -hide_banner -loglevel error -i "$GUIDE_OUT_DIR/demo.mp4" \
-              -vf "fps=1/5,scale=640:-1,tile=3x2" -frames:v 1 "$GUIDE_OUT_DIR/contact-sheet-001.png" || true
-          fi
-          cat "$GUIDE_OUT_DIR/step-results.json" || true
-          # Replayable trace (ch5.hands-trace.v1): the same step list and frames Elf Studio plays back.
-          python3 scripts/hands-trace.py "$GUIDE_OUT_DIR" "guides/${{ matrix.guide }}.yaml" "guide-${{ matrix.guide }}-${{ github.run_id }}" || true
-
-      - name: Stop live view
-        if: always()
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          LIVE_VIEW_JOB_STATUS: ${{ job.status }}
-        run: bash scripts/live-view.sh stop
-
-      - name: Upload recording
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.guide }}-${{ github.run_id }}
-          path: out/
-          retention-days: 30
+        guide: ${{ fromJSON(needs.plan.outputs.rest) }}
+    uses: ./.github/workflows/record-one.yml
+    secrets: inherit
+    with:
+      guide: ${{ matrix.guide }}
+      mirror: ${{ inputs.mirror || 'production' }}

@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 out, guide, run_id = sys.argv[1:4]
 dest = os.path.join(sys.argv[4] if len(sys.argv) > 4 else os.path.join(out, "trace"), run_id)
 results_path = os.path.join(out, "step-results.json")
-results = json.load(open(results_path))
+results = json.load(open(results_path)) if os.path.exists(results_path) else []
 slug = os.path.splitext(os.path.basename(guide))[0]
 
 titles, step = {}, None
@@ -29,7 +29,7 @@ for line in open(guide):
 
 iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 total = sum(s.get("durationMs") or 0 for s in results)
-end = datetime.fromtimestamp(os.path.getmtime(results_path), timezone.utc)
+end = datetime.fromtimestamp(os.path.getmtime(results_path if results else out), timezone.utc)
 clock = end - timedelta(milliseconds=total)
 base = {"schema": "ch5.hands-trace.v1", "runId": run_id, "sessionId": None,
         "surface": "desktop", "source": "elf-hands", "command": "guide", "subcommand": slug,
@@ -52,9 +52,21 @@ for seq, s in enumerate(results, 1):
     lines.append(json.dumps(entry))
     clock += timedelta(milliseconds=ms)
 
+# A system dialog or banner covered the screen: the run is void. Show it as a failed step.
+blocked = os.path.join(out, "blocking-dialogs.log")
+if os.path.exists(blocked) and os.path.getsize(blocked):
+    entry = {**base, "seq": len(lines) + 1, "ts": iso(clock), "nodeId": "blocking-dialog", "action": "judge",
+             "label": "Blocking dialog on screen: " + open(blocked).readline().strip(), "durationMs": 0,
+             "phases": {}, "ok": False, "errorCode": "blocking_dialog"}
+    if os.path.exists(os.path.join(out, "blocking-dialog.png")):
+        shutil.copyfile(os.path.join(out, "blocking-dialog.png"), os.path.join(dest, "frames", "blocking-dialog.png"))
+        entry["frame"] = {"relPath": "frames/blocking-dialog.png", "width": None, "height": None,
+                          "masked": False, "privacyMode": "test-account", "localOnly": False}
+    lines.append(json.dumps(entry))
+
 meta = {"schema": "ch5.hands-trace.meta.v1", "runId": run_id, "sessionId": None,
         "surface": "desktop", "source": "elf-hands", "startedAt": iso(end - timedelta(milliseconds=total)),
-        "updatedAt": iso(end), "stepCount": len(results),
+        "updatedAt": iso(end), "stepCount": len(lines),
         "errorCount": sum(1 for l in lines if '"ok": false' in l), "retryCount": 0,
         "totalDurationMs": total, "lastCommand": f"guide {slug}"}
 open(os.path.join(dest, "trace.jsonl"), "w").write("".join(l + "\n" for l in lines))
