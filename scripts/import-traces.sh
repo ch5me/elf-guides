@@ -9,5 +9,6 @@ trap 'rm -rf "$tmp"' EXIT
 gh run download "$run" -R "${GUIDE_RUNS_REPO:-ch5me/elf-guides}" -D "$tmp"
 mkdir -p "$root"
 for t in "$tmp"/*/trace/*/; do
-  [ -f "$t/meta.json" ] && cp -R "$t" "$root/" && echo "imported $(basename "$t")"
+  t="${t%/}" # a trailing slash makes cp copy the contents, not the folder
+  [ -f "$t/meta.json" ] && rm -rf "$root/$(basename "$t")" && cp -R "$t" "$root/" && echo "imported $(basename "$t")"
 done
