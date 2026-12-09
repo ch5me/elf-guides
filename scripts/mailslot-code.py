@@ -9,15 +9,20 @@ import re
 import sys
 import time
 import urllib.parse
-import urllib.request
+import subprocess
 
 BASE = "https://mailslot-elf-dance.hassoncs.workers.dev/v1/inboxes"
 
 
 def get(url, token):
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "User-Agent": "elf-guides-ci"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        return json.load(resp)
+    # curl, not urllib: when guides run inside Terminal on macOS 15, Python's own network
+    # access triggers a "find devices on local networks" prompt and the request stalls.
+    out = subprocess.run(
+        ["curl", "-fsS", "-m", "15", "-A", "elf-guides-ci", "-H", f"Authorization: Bearer {token}", url],
+        capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(f"curl exit {out.returncode}")
+    return json.loads(out.stdout)
 
 
 def main():
