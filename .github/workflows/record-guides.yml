@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  statuses: write
 
 concurrency:
   group: record-${{ github.ref }}-${{ inputs.guide || 'all' }}
@@ -106,6 +107,12 @@ jobs:
           echo $! > "$GUIDE_OUT_DIR/ffmpeg.pid"
           sleep 3
 
+      - name: Start live view
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash scripts/live-view.sh start
+
       - name: Run guide
         env:
           ELF_GUIDE_SIGN_IN: ${{ github.workspace }}/scripts/elf-email-sign-in.sh
@@ -134,6 +141,14 @@ jobs:
               -vf "fps=1/5,scale=640:-1,tile=3x2" -frames:v 1 "$GUIDE_OUT_DIR/contact-sheet-001.png" || true
           fi
           cat "$GUIDE_OUT_DIR/step-results.json" || true
+
+      - name: Stop live view
+        if: always()
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LIVE_VIEW_JOB_STATUS: ${{ job.status }}
+        run: bash scripts/live-view.sh stop
 
       - name: Upload recording
         if: always()
