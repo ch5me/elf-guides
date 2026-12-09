@@ -1,0 +1,77 @@
+# Parameterized Elf Hands workflow: install the ChatGPT for Mac app and show where Elf connects.
+# Zero hardcoded secrets. ChatGPT has no local MCP config file: custom MCP connectors are added in a signed-in
+# ChatGPT session (Settings > Connectors), so that step is skipped unless a test session is provided.
+# This guide never signs in to OpenAI: it stops at the vendor sign-in screen.
+workflow:
+  id: chatgpt-mac-elf-setup
+  title: Install ChatGPT for Mac and connect it to Elf
+  target_bundle: com.openai.chat
+  close_on_done: false
+  params:
+    elf_mcp_url: "https://api.elf.dance/mcp/elf"
+  guide:
+    slug: chatgpt-mac-elf-setup
+    title: Install ChatGPT for Mac and Connect It to Elf
+    description: Install the ChatGPT desktop app with Homebrew, verify its signature, launch it to the sign-in screen, and add the Elf MCP server as a custom connector once you are signed in.
+    category: ecosystem-compatibility
+    upstreamTargets:
+      - chatgpt-macos
+      - elf-remote-mcp
+    variables:
+      ELF_MCP_URL:
+        env: ELF_MCP_URL
+        default: "https://api.elf.dance/mcp/elf"
+        description: Target Elf remote MCP endpoint URL provided via per-service env override or --param elf_mcp_url.
+      CHATGPT_TEST_SESSION:
+        env: CHATGPT_TEST_SESSION
+        default: ""
+        description: Set only on a machine with a signed-in ChatGPT session that may add connectors. Unset in CI.
+  steps:
+    - n: 1
+      id: install-chatgpt
+      title: Install ChatGPT for Mac with Homebrew and verify its signature
+      does: Installs the chatgpt Homebrew cask (skipped if ChatGPT.app is already in Applications), then runs codesign --verify --deep --strict and prints the version.
+      humanExplanation: Run brew install --cask chatgpt, then confirm the app is validly signed by OpenAI and read its version.
+      captureScreenshot: true
+      redactSelectors: []
+      agentAction: 'brew install --cask chatgpt'
+      kind: auto-wait
+      skip_if: 'codesign --verify --deep --strict /Applications/ChatGPT.app >/dev/null 2>&1'
+      on_go: 'brew install --cask chatgpt'
+      on_go_timeout: 600
+      check: 'APP=/Applications/ChatGPT.app; codesign --verify --deep --strict "$APP" && /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" && [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")" = "com.openai.chat" ]'
+    - n: 2
+      id: launch-chatgpt-first-run
+      title: Launch ChatGPT and show the first-run sign-in screen
+      does: Opens ChatGPT.app and waits for its window. The guide stops at the OpenAI sign-in screen; it never signs in.
+      humanExplanation: Open ChatGPT from Applications. A fresh install shows the sign-in screen. Sign in yourself when you set this up for real.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: 'open -a /Applications/ChatGPT.app; sleep 15'
+      kind: auto
+      check: 'pgrep -f "/ChatGPT.app/Contents/MacOS/" >/dev/null'
+    - n: 3
+      id: check-elf-endpoint
+      title: Confirm the Elf MCP endpoint is reachable
+      does: Requests the Elf MCP URL without credentials and expects an HTTP response (200 or an auth challenge), not a connection or server error.
+      humanExplanation: Make sure the Elf MCP endpoint answers before you add it as a ChatGPT connector.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 15 -w "%{http_code}\n" "$U"'
+      kind: auto
+      check: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" "$U" || echo 000)"; case "$code" in 000|5*) exit 1 ;; esac'
+    - n: 4
+      id: add-elf-connector-signed-in-only
+      title: Add the Elf custom connector in ChatGPT (SKIPPED without CHATGPT_TEST_SESSION; needs a signed-in session)
+      does: In a signed-in ChatGPT, open Settings > Connectors, enable Developer mode, create a custom connector named Elf with the Elf MCP URL and OAuth, then approve the consent page. Skipped here because ChatGPT only supports MCP connectors from a signed-in session and CI has no OpenAI account.
+      humanExplanation: In ChatGPT open Settings > Connectors > Advanced and turn on Developer mode, then Create. Name it Elf, paste the Elf MCP URL, choose OAuth, and approve the Elf consent page.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: 'echo "Add connector: Settings > Connectors > Create; URL ${WF_ELF_MCP_URL}"; osascript -e "tell application \"ChatGPT\" to activate"'
+      kind: hitl
+      skip_if: '[ -z "${CHATGPT_TEST_SESSION:-}" ]'
+      check: 'pgrep -f "/ChatGPT.app/Contents/MacOS/" >/dev/null'

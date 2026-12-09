@@ -1,0 +1,110 @@
+# Parameterized Elf Hands workflow: install the Claude for Mac app and connect it to the Elf MCP server.
+# Per-service env URL overrides (S28): pass --param elf_mcp_url=<url>.
+# Zero hardcoded secrets. Only the bearer token env var NAME is written to Claude's config; the config runs
+# the mcp-remote stdio bridge, which reads the token from that variable at launch.
+# This guide never signs in to Anthropic: it stops at the vendor sign-in screen.
+workflow:
+  id: claude-desktop-elf-setup
+  title: Install Claude for Mac and connect it to Elf
+  target_bundle: com.anthropic.claudefordesktop
+  close_on_done: false
+  params:
+    elf_mcp_url: "https://api.elf.dance/mcp/elf"
+    token_env: "ELF_MCP_TOKEN"
+    server_name: "elf"
+  guide:
+    slug: claude-desktop-elf-setup
+    title: Install Claude for Mac and Connect It to Elf
+    description: Install the Claude desktop app with Homebrew, verify its signature, launch it to the sign-in screen, register the Elf MCP server through the mcp-remote bridge, and confirm the app reads it.
+    category: ecosystem-compatibility
+    upstreamTargets:
+      - claude-desktop-macos
+      - elf-remote-mcp
+    variables:
+      ELF_MCP_URL:
+        env: ELF_MCP_URL
+        default: "https://api.elf.dance/mcp/elf"
+        description: Target Elf remote MCP endpoint URL provided via per-service env override or --param elf_mcp_url.
+      ELF_MCP_TOKEN_ENV:
+        env: ELF_MCP_TOKEN_ENV
+        default: ELF_MCP_TOKEN
+        description: Environment variable name holding the Elf bearer token (filled by Elf Vault or your credential provider).
+      CLAUDE_DESKTOP_CONFIG:
+        env: CLAUDE_DESKTOP_CONFIG
+        default: "$HOME/Library/Application Support/Claude/claude_desktop_config.json"
+        description: Override path for Claude Desktop's JSON configuration file.
+  steps:
+    - n: 1
+      id: install-claude-desktop
+      title: Install Claude for Mac with Homebrew and verify its signature
+      does: Installs the claude Homebrew cask (skipped if Claude.app is already in Applications), then runs codesign --verify --deep --strict and prints the bundle id and version.
+      humanExplanation: Run brew install --cask claude, then confirm the app is validly signed by Anthropic and read its bundle id and version.
+      captureScreenshot: true
+      redactSelectors: []
+      agentAction: 'brew install --cask claude'
+      kind: auto-wait
+      skip_if: 'codesign --verify --deep --strict /Applications/Claude.app >/dev/null 2>&1'
+      on_go: 'brew install --cask claude'
+      on_go_timeout: 600
+      check: 'APP=/Applications/Claude.app; codesign --verify --deep --strict "$APP" && /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" && [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")" = "com.anthropic.claudefordesktop" ]'
+    - n: 2
+      id: launch-claude-first-run
+      title: Launch Claude and show the first-run sign-in screen
+      does: Opens Claude.app and waits for its window. The guide stops at the Anthropic sign-in screen; it never signs in.
+      humanExplanation: Open Claude from Applications. A fresh install shows the sign-in screen. Sign in yourself when you set this up for real.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: 'open -a /Applications/Claude.app; sleep 15'
+      kind: auto
+      check: 'pgrep -f "/Claude.app/Contents/MacOS/Claude" >/dev/null'
+    - n: 3
+      id: check-elf-endpoint
+      title: Confirm the Elf MCP endpoint is reachable
+      does: Requests the Elf MCP URL without credentials and expects an HTTP response (200 or an auth challenge), not a connection or server error.
+      humanExplanation: Make sure the Elf MCP endpoint answers before wiring it into Claude.
+      captureScreenshot: false
+      redactSelectors: []
+      agentAction: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 15 -w "%{http_code}\n" "$U"'
+      kind: auto
+      check: 'U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" "$U" || echo 000)"; case "$code" in 000|5*) exit 1 ;; esac'
+    - n: 4
+      id: configure-elf-mcp
+      title: Register the Elf MCP server in claude_desktop_config.json
+      does: Backs up claude_desktop_config.json and adds an mcpServers entry that runs npx mcp-remote against the Elf URL with an Authorization header taken from the token environment variable by name. Skipped if the entry already matches.
+      humanExplanation: Adds the elf entry to Claude's config file through the mcp-remote bridge. Only the name of the token environment variable is stored, never the token.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".token-value"
+      agentAction: 'cat "${CLAUDE_DESKTOP_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"'
+      kind: auto-wait
+      skip_if: 'CFG="${CLAUDE_DESKTOP_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; [ -f "$CFG" ] && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=(d.get(\"mcpServers\") or {}).get(sys.argv[2]) or {}; a=\" \".join(s.get(\"args\") or []); sys.exit(0 if s.get(\"command\")==\"sh\" and sys.argv[3] in a and sys.argv[4] in a else 1)" "$CFG" "$N" "$U" "$TOK"'
+      on_go: 'CFG="${CLAUDE_DESKTOP_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; mkdir -p "$(dirname "$CFG")"; [ -f "$CFG" ] && cp -p "$CFG" "$CFG.bak-elf-mcp-$(date +%Y%m%d%H%M%S)"; python3 -c "import json,os,sys; p,n,u,t=sys.argv[1:5]; d=json.load(open(p)) if os.path.exists(p) and os.path.getsize(p) else {}; cmd=chr(101)+\"xec npx -y mcp-remote \"+u+\" --header \"+chr(34)+\"Authorization: Bearer \"+chr(36)+t+chr(34); d.setdefault(\"mcpServers\",{})[n]={\"command\":\"sh\",\"args\":[\"-c\",cmd]}; tmp=p+\".tmp\"; json.dump(d,open(tmp,\"w\"),indent=2); os.replace(tmp,p)" "$CFG" "$N" "$U" "$TOK"'
+      on_go_timeout: 60
+      check: 'CFG="${CLAUDE_DESKTOP_CONFIG:-$HOME/Library/Application Support/Claude/claude_desktop_config.json}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; N="${WF_SERVER_NAME:-elf}"; TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=d[\"mcpServers\"][sys.argv[2]]; a=\" \".join(s[\"args\"]); assert s[\"command\"]==\"sh\" and sys.argv[3] in a and (chr(36)+sys.argv[4]) in a; print(a.replace(sys.argv[3],\"<elf-url>\"))" "$CFG" "$N" "$U" "$TOK"'
+    - n: 5
+      id: relaunch-and-verify-pickup
+      title: Relaunch Claude and confirm it read the Elf server config
+      does: Quits and reopens Claude, then lists Claude's log directory and checks the app's logs mention the elf server. Only file names are printed.
+      humanExplanation: Restart Claude so it reloads claude_desktop_config.json, then look in ~/Library/Logs/Claude for the elf server entry.
+      captureScreenshot: true
+      redactSelectors:
+        - "[data-secret]"
+        - ".account-email"
+      agentAction: 'osascript -e "tell application \"Claude\" to quit" || true; sleep 5; open -a /Applications/Claude.app; sleep 25; ls -la "$HOME/Library/Logs/Claude" 2>&1 | sed "s/$USER/user/g"; grep -il "${WF_SERVER_NAME:-elf}" "$HOME"/Library/Logs/Claude/*.log 2>&1 | sed "s/$USER/user/g"'
+      kind: auto
+      check: 'pgrep -f "/Claude.app/Contents/MacOS/Claude" >/dev/null && grep -il "${WF_SERVER_NAME:-elf}" "$HOME"/Library/Logs/Claude/*.log >/dev/null'
+    - n: 6
+      id: verify-token-auth
+      title: Confirm the bearer token is accepted by Elf
+      does: Sends the token from the configured environment variable to the Elf MCP endpoint and expects it is not rejected. Skipped when the token variable is not set.
+      humanExplanation: With your Elf token exported in the environment variable, confirm the Elf MCP server accepts it.
+      captureScreenshot: false
+      redactSelectors:
+        - "[data-secret]"
+      agentAction: 'TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; curl -s -o /dev/null -m 15 -w "%{http_code}\n" -H "Authorization: Bearer $(printenv "$TOK")" "$U"'
+      kind: auto
+      skip_if: '[ -z "${ELF_MCP_TOKEN:-}" ]'
+      check: 'TOK="${WF_TOKEN_ENV:-${ELF_MCP_TOKEN_ENV:-ELF_MCP_TOKEN}}"; U="${WF_ELF_MCP_URL:-${ELF_MCP_URL:-https://api.elf.dance/mcp/elf}}"; code="$(curl -s -o /dev/null -m 15 -w "%{http_code}" -H "Authorization: Bearer $(printenv "$TOK")" "$U" || echo 000)"; case "$code" in 000|401|403|5*) exit 1 ;; esac'
