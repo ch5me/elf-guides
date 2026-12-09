@@ -56,6 +56,15 @@ jobs:
       - name: Run guide
         run: bash "runners/$GUIDE.sh"
 
+      - name: Capture what the app shows after the guide
+        if: always()
+        run: |
+          mkdir -p "$GUIDE_OUT_DIR/after"
+          for i in 1 2 3 4 5 6 7 8 9; do
+            screencapture -x "$GUIDE_OUT_DIR/after/t$((i * 10))s.png" || true
+            sleep 10
+          done
+
       - name: Stop recording and build contact sheet
         if: always()
         run: |
