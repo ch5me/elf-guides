@@ -69,6 +69,9 @@ meta = {"schema": "ch5.hands-trace.meta.v1", "runId": run_id, "sessionId": None,
         "updatedAt": iso(end), "stepCount": len(lines),
         "errorCount": sum(1 for l in lines if '"ok": false' in l), "retryCount": 0,
         "totalDurationMs": total, "lastCommand": f"guide {slug}"}
+started = os.path.join(out, "recording-started-at")
+if os.path.exists(started):
+    meta["recordingStartedAt"] = open(started).read().strip()
 open(os.path.join(dest, "trace.jsonl"), "w").write("".join(l + "\n" for l in lines))
 json.dump(meta, open(os.path.join(dest, "meta.json"), "w"), indent=2)
 print(dest)

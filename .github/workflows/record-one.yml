@@ -96,6 +96,8 @@ jobs:
             -i "${SCREEN:-1}:none" -t 1500 -c:v libx264 -preset veryfast -pix_fmt yuv420p \
             -movflags +faststart "$GUIDE_OUT_DIR/demo.mp4" > "$GUIDE_OUT_DIR/ffmpeg.log" 2>&1 &
           echo $! > "$GUIDE_OUT_DIR/ffmpeg.pid"
+          # Marker for editing: lets step times be placed on the video's clock.
+          date -u +%Y-%m-%dT%H:%M:%SZ > "$GUIDE_OUT_DIR/recording-started-at"
           sleep 3
 
       - name: Run guide
