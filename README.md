@@ -68,6 +68,17 @@ regenerating its runner and CI goes red.
 
 Check drift locally with `python3 scripts/check-runners.py`.
 
+## Pinned apps (hermetic installs)
+
+`apps/apps.lock.json` pins every third-party app and CLI the guides install (vendor URL, version, sha256,
+size, and for Mac apps the bundle id and codesign Team ID). CH5 mirrors those exact bytes into a private
+bucket; `scripts/fetch-app.sh <name> [--install]` downloads from that mirror using this workflow's GitHub
+OIDC token (no stored secret), verifies the sha256, and for apps checks `codesign` and the Team ID after
+install. If the mirror is down it falls back to the vendor URL, still requiring the locked sha256, and it
+fails loudly rather than install an unpinned vendor release. `record-guides.yml` pre-fetches each guide's
+pinned artifacts into `$ELF_APPS_CACHE`; a guide opts in by calling `scripts/fetch-app.sh` instead of
+`brew install` / `npm install -g`. The mirror itself is private and not part of this repo.
+
 ## Run a guide
 
 From the Actions tab, run **Record guides** and pick a guide (or `all`), or run one locally on a

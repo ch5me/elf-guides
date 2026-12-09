@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "//": "Written by the CH5-side mirror job (firefly-cloud scripts/elf-apps-mirror.mjs). resolver says how to refresh an artifact; url/version/sha256/size/app are the pinned, verified result.",
+  "mirror": {
+    "url": "https://elf-apps-mirror.hassoncs.workers.dev",
+    "stagingUrl": "https://elf-apps-mirror-staging.hassoncs.workers.dev",
+    "audience": "elf-apps-mirror"
+  },
+  "artifacts": [
+    {
+      "name": "elf",
+      "kind": "dmg",
+      "resolver": {
+        "type": "url",
+        "url": "https://updates.elf.dance/elf/production/Elf-arm64.dmg"
+      },
+      "guides": [
+        "elf-mac-app-install"
+      ],
+      "version": "2.50.1-elf.156",
+      "url": "https://updates.elf.dance/elf/production/Elf-arm64.dmg",
+      "sha256": "f92500cb516300d2e8b2bca0a79ca441854a4870759b0318fc9706c1d9ece13a",
+      "size": 261484477,
+      "fingerprint": "https://updates.elf.dance/elf/production/Elf-arm64.dmg|\"4b24b9f6859109a75d267fd8b2c24c9a-32\"|261484477|Tue, 08 Dec 2026 19:09:09 GMT",
+      "fileKind": "dmg",
+      "app": {
+        "path": "Elf.app",
+        "bundleId": "dance.elf.desktop",
+        "teamId": "24T4GAP365"
+      },
+      "mirroredAt": "2026-12-09T03:10:45.514Z"
+    },
+    {
+      "name": "claude",
+      "kind": "cask",
+      "resolver": {
+        "type": "cask",
+        "cask": "claude"
+      },
+      "guides": [
+        "claude-desktop-elf-setup"
+      ],
+      "version": "18.35363.2,46c892d3651cef29a7cebafbbdd8b13e91f4be30",
+      "url": "https://downloads.claude.ai/releases/darwin/universal/18.35363.2/Claude-46c892d3651cef29a7cebafbbdd8b13e91f4be30.zip",
+      "sha256": "ca154fdcc5547f2520c9a6235fb994d2f4cc259207fcbe350f319b1289eb23ae",
+      "size": 397915330,
+      "fingerprint": "18.35363.2,46c892d3651cef29a7cebafbbdd8b13e91f4be30|ca154fdcc5547f2520c9a6235fb994d2f4cc259207fcbe350f319b1289eb23ae",
+      "fileKind": "zip",
+      "app": {
+        "path": "Claude.app",
+        "bundleId": "com.anthropic.claudefordesktop",
+        "teamId": "Q6L2SF6YDW"
+      },
+      "mirroredAt": "2026-12-09T03:12:55.326Z"
+    },
+    {
+      "name": "chatgpt",
+      "kind": "cask",
+      "resolver": {
+        "type": "cask",
+        "cask": "chatgpt"
+      },
+      "guides": [
+        "chatgpt-mac-elf-setup"
+      ],
+      "version": "26.1201.41126",
+      "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-darwin-arm64-26.1201.41126.zip",
+      "sha256": "a4843925893ed66060e8b3c9ae7a77f5556b0b9edf93348e22fd5331dc806e13",
+      "size": 648568601,
+      "fingerprint": "26.1201.41126|a4843925893ed66060e8b3c9ae7a77f5556b0b9edf93348e22fd5331dc806e13",
+      "fileKind": "zip",
+      "app": {
+        "path": "ChatGPT.app",
+        "bundleId": "com.openai.codex",
+        "teamId": "2DC432GLL2"
+      },
+      "mirroredAt": "2026-12-09T03:16:35.014Z"
+    },
+    {
+      "name": "codex-app",
+      "kind": "cask",
+      "resolver": {
+        "type": "cask",
+        "cask": "codex-app"
+      },
+      "guides": [
+        "codex-mac-elf-setup"
+      ],
+      "version": "26.623.141536",
+      "url": "https://persistent.oaistatic.com/codex-app-prod/Codex-darwin-arm64-26.623.141536.zip",
+      "sha256": "d948dc36b8358f5a2924b033fbf08398eea7860dc9e97cb5ab9b354490283a0a",
+      "size": 534731967,
+      "fingerprint": "26.623.141536|d948dc36b8358f5a2924b033fbf08398eea7860dc9e97cb5ab9b354490283a0a",
+      "fileKind": "zip",
+      "app": {
+        "path": "Codex.app",
+        "bundleId": "com.openai.codex",
+        "teamId": "2DC432GLL2"
+      },
+      "mirroredAt": "2026-12-09T03:19:34.864Z"
+    },
+    {
+      "name": "grok-build-app",
+      "kind": "cask",
+      "resolver": {
+        "type": "cask",
+        "cask": "grok-build-app"
+      },
+      "guides": [
+        "cursor-elf-setup"
+      ],
+      "version": "3.33.34,da7d658efea8dca5259143d66fbb2bbf4d289fc2",
+      "url": "https://downloads.cursor.com/production/da7d658efea8dca5259143d66fbb2bbf4d289fc2/darwin/arm64/Cursor-darwin-arm64.zip",
+      "sha256": "fb02a9d34b3813751339ce7517000d61c1616dcb1700d47b60c2c0cd385f3347",
+      "size": 312808867,
+      "fingerprint": "3.33.34,da7d658efea8dca5259143d66fbb2bbf4d289fc2|fb02a9d34b3813751339ce7517000d61c1616dcb1700d47b60c2c0cd385f3347",
+      "fileKind": "zip",
+      "app": {
+        "path": "Grok Build.app",
+        "bundleId": "com.todesktop.230313mzl4w4u92",
+        "teamId": "VDXQ22DGB9"
+      },
+      "mirroredAt": "2026-12-09T03:21:32.638Z"
+    },
+    {
+      "name": "antigravity",
+      "kind": "cask",
+      "resolver": {
+        "type": "cask",
+        "cask": "antigravity"
+      },
+      "guides": [
+        "antigravity-elf-setup"
+      ],
+      "version": "2.38.0,4725664708952064",
+      "url": "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.38.0-4725664708952064/darwin-arm/Antigravity.dmg",
+      "sha256": "2091a419f4fc84fb253001cf16a791ce063c9a1029ac0a94e2b4635b38bcff81",
+      "size": 244076025,
+      "fingerprint": "2.38.0,4725664708952064|2091a419f4fc84fb253001cf16a791ce063c9a1029ac0a94e2b4635b38bcff81",
+      "fileKind": "dmg",
+      "app": {
+        "path": "Antigravity.app",
+        "bundleId": "com.google.antigravity",
+        "teamId": "EQHXZ8M8AV"
+      },
+      "mirroredAt": "2026-12-09T03:22:57.785Z"
+    },
+    {
+      "name": "grok-bot",
+      "kind": "cask",
+      "resolver": {
+        "type": "cask",
+        "cask": "grok-bot"
+      },
+      "guides": [
+        "grok-mac-elf-setup"
+      ],
+      "version": "1.9.0",
+      "url": "https://downloads.cursor.com/sand/stable/darwin-arm64/1.9.0/Grok_Bot_1.9.0.dmg",
+      "sha256": "783863e55ca21a5e1cb690f6b58ed31b48817513e26c7ff0772d998559f6d55f",
+      "size": 163532663,
+      "fingerprint": "1.9.0|783863e55ca21a5e1cb690f6b58ed31b48817513e26c7ff0772d998559f6d55f",
+      "fileKind": "dmg",
+      "app": {
+        "path": "Grok Bot.app",
+        "bundleId": "com.anysphere.sand",
+        "teamId": "DCNK4UB866"
+      },
+      "mirroredAt": "2026-12-09T03:23:58.877Z"
+    },
+    {
+      "name": "claude-code",
+      "kind": "npm-tgz",
+      "resolver": {
+        "type": "npm",
+        "package": "@anthropic-ai/claude-code",
+        "optional": [
+          "-darwin-arm64$"
+        ]
+      },
+      "guides": [
+        "claude-code-elf-setup"
+      ],
+      "version": "2.1.337",
+      "url": "https://registry.npmjs.org/@anthropic-ai/claude-code/-/claude-code-2.1.337.tgz",
+      "sha256": "9138455735dd66d69016be3c3d5ab490ee5bb6cc691c2b8609fd9c6a746f58a0",
+      "size": 32762,
+      "fingerprint": "2.1.337|sha512-JuH7xI6IzMtpOGblBFQMN9kAWw9WHT5HV8qkg2ITNAjV/57NdLyGASQAfm01lNDl5tnRcP1DHnB+m+sVmQ4GCw==|sha512-7cFftiaL0zheWdlM9h04yR2Zg437tc3990hrKCSdu4FU9qJowg1ZRzqCKdGMJZaP9k7kFIswltBHDoNk3iDAXQ==",
+      "closure": [
+        {
+          "installAs": "@anthropic-ai/claude-code-darwin-arm64",
+          "name": "@anthropic-ai/claude-code-darwin-arm64",
+          "version": "2.1.337",
+          "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-darwin-arm64/-/claude-code-darwin-arm64-2.1.337.tgz",
+          "sha256": "d5b8bd31f76cd5691b6f44fa313b6dcdd72031a98638be5cf7d8fe0cb6c17388",
+          "size": 186567867
+        }
+      ],
+      "mirroredAt": "2026-12-09T03:24:53.423Z"
+    },
+    {
+      "name": "gemini-cli",
+      "kind": "npm-tgz",
+      "resolver": {
+        "type": "npm",
+        "package": "@google/gemini-cli",
+        "optional": [
+          "^@lydell/node-pty$",
+          "^@lydell/node-pty-darwin-arm64$"
+        ]
+      },
+      "guides": [
+        "gemini-elf-setup"
+      ],
+      "version": "0.73.0",
+      "url": "https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-0.73.0.tgz",
+      "sha256": "e0353318f007d18db3f66033f24d918e0b106ee1b19b904388117cfab06194d0",
+      "size": 20921719,
+      "fingerprint": "0.73.0|sha512-g5hKCU8IxLlS8PTDfyd91jkEO9t5hM64jgaHqit0EILvb5XPpamR271DTwF8I1eWsJ1z189DeM9kd0hiCGCtCQ==|sha512-VDD8LtlMTOrPKWMXUAcB9+LTktzuunqrMwkYR1DMRBkS6LQrCt+0/Ws1o2rMml/n3guePpS7cxhHF7Nm5K4iMw==,sha512-7kFD+owAA61qmhJCtoMbqj3Uvff3YHDiU+4on5F2vQdcMI3MuwGi7dM6MkFG/yuzpw8LF2xULpL71tOPUfxs0w==",
+      "closure": [
+        {
+          "installAs": "@lydell/node-pty",
+          "name": "@lydell/node-pty",
+          "version": "1.1.0",
+          "url": "https://registry.npmjs.org/@lydell/node-pty/-/node-pty-1.1.0.tgz",
+          "sha256": "31b83edeff5c5a22293fe25f70202c5379b44c17ca3f6f37e9b5d5f584a37d27",
+          "size": 14504
+        },
+        {
+          "installAs": "@lydell/node-pty-darwin-arm64",
+          "name": "@lydell/node-pty-darwin-arm64",
+          "version": "1.1.0",
+          "url": "https://registry.npmjs.org/@lydell/node-pty-darwin-arm64/-/node-pty-darwin-arm64-1.1.0.tgz",
+          "sha256": "937a533814ddeb3eb1d6d7a84f5aa2302d73ffe69332a34a94ae05e9e203eab3",
+          "size": 20615
+        }
+      ],
+      "mirroredAt": "2026-12-09T03:25:53.642Z"
+    },
+    {
+      "name": "codex",
+      "kind": "npm-tgz",
+      "resolver": {
+        "type": "npm",
+        "package": "@openai/codex",
+        "optional": [
+          "-darwin-arm64$"
+        ]
+      },
+      "guides": [
+        "codex-elf-setup"
+      ],
+      "version": "0.175.0",
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0.tgz",
+      "sha256": "c3529f37c67c273abc9d82f0c96bf745826ff0c81ea461ba220f527f7a41b914",
+      "size": 4872,
+      "fingerprint": "0.175.0|sha512-sKjmKQxqx9+m5pQGuh1jfEQpr9J2e5mDd12tIeppLpQmNMVOeNBaX/fjUxzMEw5IXtIBod/HMCQxezB2nNn7pw==|sha512-+v4q0Nr+JAyyqrJGOcQGmJ64Tqcg7FK7bw2XnMNQQ6AGRxwaMUuXi4p9HUjfuC9C31ddnGrfVuiYftQq/QEQ1g==",
+      "closure": [
+        {
+          "installAs": "@openai/codex-darwin-arm64",
+          "name": "@openai/codex",
+          "version": "0.175.0-darwin-arm64",
+          "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-darwin-arm64.tgz",
+          "sha256": "8eb92d17b9bbab3bf8edbbf6cda926cdf0a312db184e3cd5ed77c3ee951360be",
+          "size": 138533890
+        }
+      ],
+      "mirroredAt": "2026-12-09T03:27:10.800Z"
+    },
+    {
+      "name": "ffmpeg",
+      "kind": "binary",
+      "resolver": {
+        "type": "url",
+        "url": "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip"
+      },
+      "guides": [
+        "*"
+      ],
+      "binary": "ffmpeg",
+      "version": "9.1",
+      "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip",
+      "sha256": "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1",
+      "size": 28623086,
+      "fingerprint": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip|\"6b00afc2-1b4c0ee\"|28623086|Fri, 20 Nov 2026 20:38:26 GMT",
+      "fileKind": "zip",
+      "mirroredAt": "2026-12-09T03:27:33.158Z"
+    }
+  ]
+}

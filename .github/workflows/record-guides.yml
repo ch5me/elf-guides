@@ -13,6 +13,7 @@ on:
 permissions:
   contents: read
   statuses: write
+  id-token: write # GitHub OIDC token for the private app mirror (scripts/fetch-app.sh)
 
 jobs:
   plan:
@@ -86,8 +87,18 @@ jobs:
           system_profiler SPDisplaysDataType | grep -E "Resolution|Display Type" || true
           who; id -un
 
-      - name: Install ffmpeg
-        run: command -v ffmpeg >/dev/null || brew install ffmpeg
+      - name: Install ffmpeg (pinned, from the mirror)
+        run: |
+          mkdir -p "$GUIDE_OUT_DIR"
+          export APPS_FETCH_LOG="$GUIDE_OUT_DIR/apps-fetch.log"
+          bash scripts/fetch-app.sh ffmpeg --install \
+            || command -v ffmpeg >/dev/null || brew install ffmpeg
+
+      - name: Pre-fetch pinned apps into the cache (guides opt in with scripts/fetch-app.sh <name> --install)
+        env:
+          APPS_CACHE_DIR: ${{ runner.temp }}/elf-apps
+          APPS_FETCH_LOG: ${{ github.workspace }}/out/apps-fetch.log
+        run: bash scripts/fetch-app.sh --for-guide "$GUIDE" || echo "::warning::app pre-fetch failed; guide will use its own install step"
 
       - name: Pre-grant app permissions
         run: |
