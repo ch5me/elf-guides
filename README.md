@@ -1,13 +1,36 @@
 # Elf Guides
 
-Executable, recorded how-to guides for [Elf](https://elf.dance) and the agent tools it works with:
-installing Elf, setting up Claude Code, Gemini, Codex and Cursor, and connecting MCP servers.
+[![Record guides](https://github.com/ch5me/elf-guides/actions/workflows/record-guides.yml/badge.svg)](https://github.com/ch5me/elf-guides/actions/workflows/record-guides.yml)
 
-Each guide is a test. A YAML workflow in [`guides/`](guides/) lists the steps, the command
-each step runs, and a check that proves the step worked. CI runs every guide on a clean
-GitHub-hosted macOS runner, screen-records the run, and publishes the video, per-step
-screenshots and a pass/fail report as build artifacts. If a check fails, the guide is out
-of date and the build goes red.
+**The step-by-step setup guides and videos on [elf.dance/guides](https://elf.dance/guides) come from the workflows in this repo.**
+Every guide here is a test: CI runs it for real on a clean GitHub-hosted Mac, records the screen,
+and fails if any step stops working. So the video you watch matches the product as it is today.
+
+## Watch the guides
+
+| Guide | Watch | Source |
+| --- | --- | --- |
+| Install the Elf Mac app | [guide](https://elf.dance/guides/elf-mac-app-install) · [video](https://media.elf.dance/v1/blobs/c02d841e64afa3f91c39c5858b5e1c96044bbfb2a44759341c0804571bbd8274.mp4) | [`guides/elf-mac-app-install.yaml`](guides/elf-mac-app-install.yaml) |
+| Claude Code CLI + Elf MCP | [guide](https://elf.dance/guides/claude-code-elf-setup) · [video](https://media.elf.dance/v1/blobs/cb6e93b0e2315a56658955af0cc59e32178f88bf348277ad36858addc6b9e04b.mp4) | [`guides/claude-code-elf-setup.yaml`](guides/claude-code-elf-setup.yaml) |
+| Claude for Mac + Elf MCP | [guide](https://elf.dance/guides/claude-desktop-elf-setup) · [video](https://media.elf.dance/v1/blobs/df47aa733d4a13b3ea480ca24b7ee190eee15ae8594bd90964acee8f0600ae61.mp4) | [`guides/claude-desktop-elf-setup.yaml`](guides/claude-desktop-elf-setup.yaml) |
+| Codex CLI + Elf MCP | [guide](https://elf.dance/guides/codex-elf-setup) · [video](https://media.elf.dance/v1/blobs/b5ed77b4c5570eb1baf799c84f77422186c1e005b4bd94ac41c709a1f6bb2304.mp4) | [`guides/codex-elf-setup.yaml`](guides/codex-elf-setup.yaml) |
+| Cursor + Elf MCP | [guide](https://elf.dance/guides/cursor-elf-setup) · [video](https://media.elf.dance/v1/blobs/e5d5415b7a3565f32d631f72fbc6834b7f4b72cd575f50ef724683cfd5dcf55d.mp4) | [`guides/cursor-elf-setup.yaml`](guides/cursor-elf-setup.yaml) |
+| Gemini CLI + Elf MCP | [guide](https://elf.dance/guides/gemini-elf-setup) · [video](https://media.elf.dance/v1/blobs/0c5fc01c07f5dee1988f5378df4c6a9a47836c9556df9d6e3ba77572cd36968e.mp4) | [`guides/gemini-elf-setup.yaml`](guides/gemini-elf-setup.yaml) |
+| Grok + Elf MCP | [guide](https://elf.dance/guides/grok-elf-setup) · [video](https://media.elf.dance/v1/blobs/0cfc99ab06d5d05b06b8a46dcd410025c9e1ac35cd9a21066cb3cbdf8b41fee1.mp4) | [`guides/grok-mac-elf-setup.yaml`](guides/grok-mac-elf-setup.yaml) |
+| Google Antigravity + Elf MCP | recording now | [`guides/antigravity-elf-setup.yaml`](guides/antigravity-elf-setup.yaml) |
+| ChatGPT for Mac + Elf | recording now | [`guides/chatgpt-mac-elf-setup.yaml`](guides/chatgpt-mac-elf-setup.yaml) |
+| Codex for Mac + Elf MCP | recording now | [`guides/codex-mac-elf-setup.yaml`](guides/codex-mac-elf-setup.yaml) |
+| Muse for Mac + Elf | recording now | [`guides/muse-mac-elf-setup.yaml`](guides/muse-mac-elf-setup.yaml) |
+
+Fresh recordings from every CI run (video, per-step screenshots, pass/fail report) are attached
+to the [Record guides runs](https://github.com/ch5me/elf-guides/actions/workflows/record-guides.yml).
+
+## How it works
+
+Each guide is a YAML workflow in [`guides/`](guides/): the steps, the command each step runs,
+and a check that proves the step worked. CI runs every guide on a clean GitHub-hosted macOS
+runner, screen-records the run, and uploads the video, per-step screenshots and a pass/fail
+report as build artifacts. If a check fails, the guide is out of date and the build goes red.
 
 ## Layout
 
