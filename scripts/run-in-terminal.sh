@@ -21,6 +21,7 @@ cat > "$CMD" <<CMDEOF
 #!/bin/bash
 cd "$WS" || exit 1
 . "$ENVFILE"; rm -f "$ENVFILE"
+printf '\\e[3;0;25t\\e[8;48;170t'  # move to top-left and resize (xterm sequences; no Automation permission)
 clear
 echo "=== Elf guide: \$GUIDE ==="
 echo
@@ -46,11 +47,9 @@ echo \$RC > "\$GUIDE_OUT_DIR/exit-code"
 CMDEOF
 chmod 700 "$CMD"
 
+# `open` brings Terminal to the front; no osascript, which would trigger an Automation
+# permission prompt that covers the recording and blocks for ~2 minutes.
 open -a Terminal "$CMD"
-sleep 2
-# Make the window large and frontmost (needs Automation permission; best effort).
-osascript -e 'tell application "Terminal" to activate' \
-  -e 'tell application "Terminal" to set bounds of front window to {0, 25, 1400, 900}' || true
 
 # Bounded wait; the job timeout (30m) is the outer limit.
 for _ in $(seq 1 1700); do
