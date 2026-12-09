@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       guide:
-        description: Guide slug (file name under guides/ without .yaml)
-        default: elf-mac-app-install
+        description: Guide slug (file name under guides/ without .yaml), or "all"
+        default: all
   push:
     branches: [main]
     paths: [guides/**, runners/**, scripts/**, .github/workflows/record-guides.yml]
@@ -18,11 +18,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      guides: ${{ steps.plan.outputs.guides }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check committed runners are not stale
+        run: python3 scripts/check-runners.py
+
+      - name: Choose guides to record
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_GUIDE: ${{ inputs.guide }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          all=$(ls guides/*.yaml | xargs -n1 basename | sed 's/\.yaml$//' | sort)
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ -z "$INPUT_GUIDE" ] || [ "$INPUT_GUIDE" = "all" ]; then
+              chosen="$all"
+            elif [ -f "guides/$INPUT_GUIDE.yaml" ]; then
+              chosen="$INPUT_GUIDE"
+            else
+              echo "::error::unknown guide '$INPUT_GUIDE'"; exit 1
+            fi
+          else
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              changed=$(git ls-files)
+            else
+              changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            fi
+            if echo "$changed" | grep -qE '^(scripts/|\.github/workflows/record-guides\.yml$)'; then
+              chosen="$all"
+            else
+              chosen=$(echo "$changed" | sed -nE 's#^(guides|runners)/([^/]+)\.(yaml|sh)$#\2#p' | sort -u | while read -r g; do if [ -f "guides/$g.yaml" ]; then echo "$g"; fi; done)
+            fi
+          fi
+          json=$(echo "$chosen" | grep -v '^$' | jq -R . | jq -sc . || true)
+          [ -n "$json" ] || json='[]'
+          echo "guides=$json" >> "$GITHUB_OUTPUT"
+          echo "Recording: $json"
+
   record:
+    needs: plan
+    if: needs.plan.outputs.guides != '[]'
     runs-on: macos-15
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        guide: ${{ fromJSON(needs.plan.outputs.guides) }}
     env:
-      GUIDE: ${{ inputs.guide || 'elf-mac-app-install' }}
+      GUIDE: ${{ matrix.guide }}
       GUIDE_OUT_DIR: ${{ github.workspace }}/out
     steps:
       - uses: actions/checkout@v4
@@ -86,6 +139,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.GUIDE }}-${{ github.run_id }}
+          name: ${{ matrix.guide }}-${{ github.run_id }}
           path: out/
           retention-days: 30

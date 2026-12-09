@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/elf-mac-app-install.yaml by the Elf guide compiler. Do not edit by hand.
+# source-sha256: b74bcf7ba60f30aa0036251652d1beed9bb1b2c5fcb3cee5eb5d9a83b31c4610
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
