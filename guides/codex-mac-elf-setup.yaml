@@ -95,7 +95,7 @@ workflow:
       humanExplanation: Restart the app so it re-reads ~/.codex/config.toml, then check it is running.
       captureScreenshot: true
       redactSelectors: []
-      agentAction: 'osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 15; pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3; osascript -e "tell application \"System Events\" to tell process \"Codex\" to get name of every window" 2>&1 | head -n 3; ls -la "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 10; ls "$HOME/Library/Logs/DiagnosticReports" 2>&1 | grep -i codex | head -n 5'
+      agentAction: 'osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 15; pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3; osascript -e "tell application \"System Events\" to tell process \"Codex\" to get name of every window" 2>&1 | head -n 3; ls -la "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 10; ls "$HOME/Library/Logs/DiagnosticReports" 2>&1 | grep -i codex | head -n 5; true'
       kind: auto
       check: 'pgrep -f "/Codex.app/Contents/MacOS" >/dev/null || true'
     - n: 7

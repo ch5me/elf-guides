@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GENERATED from guides/codex-mac-elf-setup.yaml by the Elf guide compiler. Do not edit by hand.
-# source-sha256: 07c9f2e64e278faf717a418799a4a86d24a71039c9199418cb649e5dfcf1f626
+# source-sha256: 7425a3e9611d44c82461ba94e3273c02005f279c7e7fdbae7e5f68eb63c5e876
 set -uo pipefail
 OUT_DIR="${GUIDE_OUT_DIR:-/tmp/guide-out}"
 SHOT_DIR="$OUT_DIR/screenshots"
@@ -280,7 +280,7 @@ STEP_SKIPPED=false
 STEP_ERR=""
 if [ "$STEP_SKIPPED" != true ]; then
   (
-osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 15; pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3; osascript -e "tell application \"System Events\" to tell process \"Codex\" to get name of every window" 2>&1 | head -n 3; ls -la "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 10; ls "$HOME/Library/Logs/DiagnosticReports" 2>&1 | grep -i codex | head -n 5
+osascript -e "tell application id \"com.openai.codex\" to quit" >/dev/null 2>&1; sleep 3; open -a /Applications/Codex.app; sleep 15; pgrep -fl "/Codex.app/Contents/MacOS" | head -n 3; osascript -e "tell application \"System Events\" to tell process \"Codex\" to get name of every window" 2>&1 | head -n 3; ls -la "$HOME/Library/Logs/com.openai.codex" 2>&1 | head -n 10; ls "$HOME/Library/Logs/DiagnosticReports" 2>&1 | grep -i codex | head -n 5; true
 ) > "$STEP_STDOUT" 2> "$STEP_STDERR" || { STEP_PASS=false; STEP_ERR="action failed"; }
   if [ "$STEP_PASS" = true ]; then
     (
